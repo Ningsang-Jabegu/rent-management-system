@@ -1068,9 +1068,25 @@
               <!-- Published Notices List -->
               <div class="content-glass-card large-span">
                 <div class="card-header-inline">
-                  <h4><i data-lucide="list"></i> प्रकाशित सूचनाहरूको सूची</h4>
+                  <h4><i data-lucide="list"></i> प्रकाशित सूचनाहरूको सूची (Posted Notices Table)</h4>
                 </div>
-                <div id="admin_notices_container" style="display: flex; flex-direction: column; gap: 14px;">
+                <div class="modern-table-scroll-frame">
+                  <table class="modern-dashboard-table" id="admin_posted_notices_table">
+                    <thead>
+                      <tr>
+                        <th>मिति (Date)</th>
+                        <th>शीर्षक (Title)</th>
+                        <th>व्यहोरा (Content)</th>
+                        <th>स्थिति (Status)</th>
+                        <th style="text-align: right;">कार्य (Action)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="admin_posted_notices_table_body">
+                      <!-- Dynamically rendered rows -->
+                    </tbody>
+                  </table>
+                </div>
+                <div id="admin_notices_container" style="display: flex; flex-direction: column; gap: 14px; margin-top: 14px;">
                   <div style="color: var(--muted); font-size: 13px;">सूचनाहरू लोड हुँदैछन्...</div>
                 </div>
               </div>
@@ -1089,6 +1105,7 @@
                 </p>
               </div>
               <button
+                id="openEditRulesModal"
                 class="modern-primary-action-btn"
                 style="width: auto; padding: 10px 20px;"
                 onclick="PortalDashboard.openEditRulesModal()"
@@ -1616,7 +1633,7 @@
           <div class="app-modal-title">
             <i data-lucide="image"></i> भुक्तानी रसिद निरीक्षण (Inspect Receipt)
           </div>
-          <button type="button" class="app-modal-close-btn" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -1647,7 +1664,7 @@
               <i data-lucide="clock" style="width:13px;height:13px;display:inline-block;vertical-align:middle;"></i> प्रमाणीकरण पेन्डिङ (Pending Verification)
             </span>
           </div>
-          <button type="button" class="modern-secondary-btn modal-cancel-btn" id="inspect_cancel_btn">
+          <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2" id="inspect_cancel_btn">
             Exit / बन्द गर्नुहोस्
           </button>
           <button
@@ -1682,13 +1699,13 @@
     </div>
 
     <!-- मोडल २: भुक्तानी प्रमाण अपलोड मोडल (Submit Proof Modal - Rentee) -->
-    <div id="submit_proof_modal" class="app-modal-overlay hide" role="dialog" aria-modal="true">
+    <div id="pay_modal" data-alt-id="submit_proof_modal" class="app-modal-overlay hide" role="dialog" aria-modal="true">
       <div class="app-modal-card">
         <div class="app-modal-header">
           <div class="app-modal-title">
             <i data-lucide="upload-cloud"></i> QR भुक्तानी तथा प्रमाण अपलोड (Pay via QR & Submit Proof)
           </div>
-          <button type="button" class="app-modal-close-btn" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -1699,9 +1716,12 @@
               <span style="font-size: 12px; color: var(--muted);">बिल नम्बर (Bill ID):</span>
               <strong id="modal_pay_bill_id" style="color: var(--text);">BILL-123</strong>
             </div>
-            <div style="display: flex; justify-content: space-between;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
               <span style="font-size: 12px; color: var(--muted);">तिर्नुपर्ने कुल रकम:</span>
               <strong id="modal_pay_amount" style="color: var(--accent-strong); font-size: 16px;">रू ०.००</strong>
+            </div>
+            <div id="modal_zero_due_notice" class="hide" style="margin-top: 8px; font-size: 12px; color: #86efac; background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 6px; padding: 8px 10px; line-height: 1.5;">
+              हाल कुनै भाडा बाँकी छैन। तपाईं चाहेमा अग्रिम भुक्तानी गर्न सक्नुहुन्छ।
             </div>
           </div>
 
@@ -1757,7 +1777,7 @@
           <div id="submit_proof_msg" style="color: #ff8c8c; font-size: 12px; font-weight: 600; margin-top: 6px;"></div>
         </div>
         <div class="app-modal-footer">
-          <button type="button" class="modern-secondary-btn modal-cancel-btn">
+          <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2">
             रद्द गर्नुहोस्
           </button>
           <button
@@ -1776,7 +1796,7 @@
     <!-- मोडल: आधिकारिक भुक्तानी रसिद प्रिन्ट मोडल (Printable Receipt Modal) -->
     <div id="printable_receipt_modal" class="app-modal-overlay hide" role="dialog" aria-modal="true">
       <div class="app-modal-card" style="max-width: 640px; background: transparent; border: none; box-shadow: none;">
-        <div class="printable-receipt-card" id="printable_receipt_content">
+        <div class="printable-receipt-card" id="printable_receipt_card">
           <div class="receipt-watermark">PAID</div>
           
           <div class="receipt-header-row">
@@ -1853,7 +1873,7 @@
         </div>
 
         <div class="app-modal-footer" style="background: rgba(14,26,39,0.9); border-radius: 0 0 16px 16px; margin-top: -8px;">
-          <button type="button" class="modern-secondary-btn modal-cancel-btn">
+          <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2">
             बन्द गर्नुहोस्
           </button>
           <button
@@ -1876,7 +1896,7 @@
           <div class="app-modal-title" id="tenant_modal_title">
             <i data-lucide="user-plus" id="tenant_modal_icon"></i> <span id="tenant_modal_title_text">नयाँ डेरावाला दर्ता (Create Tenant)</span>
           </div>
-          <button type="button" class="app-modal-close-btn" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -2005,7 +2025,7 @@
             <div id="create_tenant_msg" style="color: #ff8c8c; font-size: 12px; font-weight: 600;"></div>
           </div>
           <div class="app-modal-footer">
-            <button type="button" class="modern-secondary-btn modal-cancel-btn">
+            <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2">
               रद्द गर्नुहोस्
             </button>
             <button
@@ -2028,7 +2048,7 @@
           <div class="app-modal-title">
             <i data-lucide="key-round"></i> डेरावाला पासवर्ड रिसेट (Reset Tenant Password)
           </div>
-          <button type="button" class="app-modal-close-btn" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -2064,7 +2084,7 @@
             <div id="reset_modal_msg" style="margin-bottom: 10px; font-size: 12px; font-weight: 600;"></div>
           </div>
           <div class="app-modal-footer">
-            <button type="button" class="modern-secondary-btn modal-cancel-btn">
+            <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2">
               रद्द गर्नुहोस्
             </button>
             <button
@@ -2087,7 +2107,7 @@
           <div class="app-modal-title">
             <i data-lucide="calculator"></i> नयाँ मासिक बिल जारी गर्नुहोस् (Generate Bill)
           </div>
-          <button type="button" class="app-modal-close-btn" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -2103,6 +2123,60 @@
               >
                 <option value="">-- डेरावाला छनौट गर्नुहोस् --</option>
               </select>
+            </div>
+
+            <!-- Sub-meter Bill Calculation UI (Proportional NEA Rates) -->
+            <div class="submeter-nea-calc-card" style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(14, 165, 233, 0.3); border-radius: 10px; padding: 14px; margin-bottom: 12px;">
+              <div style="font-size: 13px; font-weight: 700; color: #38bdf8; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                <i data-lucide="zap" style="width: 16px; height: 16px;"></i> सब-मिटर अनुपातिय बिजुली महसुल (NEA Progressive Slabs Calculator)
+              </div>
+              <p style="font-size: 11px; color: var(--muted-soft); margin: 0 0 10px 0; line-height: 1.4;">
+                नेपाल विद्युत प्राधिकरण (NEA) को आधिकारिक प्रोग्रेसिभ स्ल्याब अनुसार घरको कुल खपतबाट औसत दर र डेरावालाको युनिटको समानुपातिक महसुल निकाल्नुहोस्:
+              </p>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="modern-input-field-block">
+                  <label class="field-label" for="mainMeterUnits">घरको कुल खपत (Total House Units)</label>
+                  <input
+                    type="number"
+                    id="mainMeterUnits"
+                    name="mainMeterUnits"
+                    class="modern-dashboard-input"
+                    placeholder="उदा: ३५०"
+                    min="0"
+                    step="any"
+                    oninput="PortalDashboard.recalculateBillModal()"
+                  />
+                </div>
+                <div class="modern-input-field-block">
+                  <label class="field-label" for="tenantUnits">डेरावालाको मिटर युनिट (Tenant Sub-meter Units)</label>
+                  <input
+                    type="number"
+                    id="tenantUnits"
+                    name="tenantUnits"
+                    class="modern-dashboard-input"
+                    placeholder="उदा: ४५"
+                    min="0"
+                    step="any"
+                    oninput="PortalDashboard.recalculateBillModal()"
+                  />
+                </div>
+              </div>
+
+              <!-- Live NEA Breakdown Preview -->
+              <div id="nea_live_calculation_preview" style="margin-top: 10px; font-size: 12px; line-height: 1.6; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 10px 12px; border: 1px solid rgba(255,255,255,0.06);">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                  <span style="color: var(--muted);">घरको कुल खपत र महसुल (Total House Bill):</span>
+                  <span id="preview_building_nea_bill" style="font-weight: 600; color: var(--text);">० Units | रू ०.००</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                  <span style="color: var(--muted);">प्रभावकारी प्रति युनिट दर (Effective Rate):</span>
+                  <span id="preview_nea_effective_rate" style="font-weight: 700; color: #38bdf8;">Rs. 0.00 / unit (रू ०.००)</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--muted);">डेरावालाको समानुपातिक महसुल (Tenant Charge):</span>
+                  <span id="preview_tenant_proportional_elec" style="font-weight: 700; color: #4ade80;">रू ०.००</span>
+                </div>
+              </div>
             </div>
 
             <!-- Single Meter Input Block (For 1 floor tenants) -->
@@ -2187,7 +2261,7 @@
             </div>
           </div>
           <div class="app-modal-footer">
-            <button type="button" class="modern-secondary-btn modal-cancel-btn">
+            <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2">
               रद्द गर्नुहोस्
             </button>
             <button
@@ -2210,7 +2284,7 @@
           <div class="app-modal-title">
             <i data-lucide="file-spreadsheet"></i> बिल विवरण हिसाब (Bill Breakdown)
           </div>
-          <button type="button" class="app-modal-close-btn" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -2256,7 +2330,7 @@
           </div>
         </div>
         <div class="app-modal-footer">
-          <button type="button" class="modern-secondary-btn modal-cancel-btn">
+          <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2">
             बन्द गर्नुहोस्
           </button>
         </div>
@@ -2270,28 +2344,44 @@
           <div class="app-modal-title">
             <i data-lucide="book-open"></i> घरको नियम सम्पादन (Edit House Rules)
           </div>
-          <button type="button" class="app-modal-close-btn" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
         <form id="edit_rules_form" onsubmit="event.preventDefault(); PortalDashboard.submitEditRulesAction();">
           <div class="app-modal-body">
             <p class="panel-inner-text" style="margin-bottom: 12px;">
-              प्रत्येक नियमलाई छुट्टै लाइन (New Line) मा लेख्नुहोस्:
+              प्रत्येक नियमलाई छुट्टै लाइन (New Line) मा लेख्नुहोस् वा नयाँ नियम थप्नुहोस्:
             </p>
+
+            <!-- Stacked Rules Container Directly Above Textarea -->
+            <div style="margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <label class="field-label" style="margin: 0;">हाल कायम रहेका नियमहरूको सूची (Rules Stack):</label>
+                <span id="rules_count_badge" style="font-size: 11px; color: var(--muted-soft);">० नियमहरू</span>
+              </div>
+              <div id="rules_stacked_container" class="rules-stacked-container" style="display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; padding: 10px; background: rgba(0,0,0,0.25); border: 1px solid var(--line); border-radius: 8px;">
+                <!-- Stacked rules entries rendered here -->
+              </div>
+            </div>
+
             <div class="modern-input-field-block">
-              <label class="field-label">घरका नियमहरू (House Rules)</label>
+              <label class="field-label">नयाँ नियम प्रविष्ट गर्नुहोस् (Rule Entry)</label>
               <textarea
                 id="edit_rules_textarea"
                 class="modern-dashboard-input"
-                style="height: 180px; padding: 12px; line-height: 1.6;"
-                placeholder="१. राती १०:०० बजे मुख्य गेट बन्द हुनेछ।&#10;२. फोहोर व्यवस्थापन समयमै गर्नुहोस्।&#10;३. बिजुली र पानीको अनावश्यक अपव्यय नगर्नुहोला।"
-                required
+                style="height: 100px; padding: 12px; line-height: 1.6;"
+                placeholder="नयाँ नियम यहाँ टाइप गर्नुहोस् र तलको 'नियम थप्नुहोस्' मा थिच्नुहोस्..."
               ></textarea>
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 6px; margin-bottom: 8px;">
+              <button type="button" id="btn_add_rule_entry" class="modern-secondary-btn" onclick="PortalDashboard.handleAddRuleEntry()" style="padding: 6px 14px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
+                <i data-lucide="plus"></i> यो नियम थप्नुहोस् (Add / Prepend Rule)
+              </button>
             </div>
           </div>
           <div class="app-modal-footer">
-            <button type="button" class="modern-secondary-btn modal-cancel-btn">
+            <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2">
               रद्द गर्नुहोस्
             </button>
             <button
@@ -2314,7 +2404,7 @@
           <div class="app-modal-title">
             <i data-lucide="key-round"></i> पासवर्ड परिवर्तन (Change Admin Password)
           </div>
-          <button type="button" class="app-modal-close-btn" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -2353,7 +2443,7 @@
             <div id="modal_admin_change_pwd_msg" style="margin-top: 6px; font-size: 13px; font-weight: 600;"></div>
           </div>
           <div class="app-modal-footer">
-            <button type="button" class="modern-secondary-btn modal-cancel-btn">
+            <button type="button" class="modern-secondary-btn modal-cancel-btn modal-close-btn px-4 py-2">
               रद्द गर्नुहोस्
             </button>
             <button
@@ -2376,7 +2466,7 @@
           <div class="app-modal-title">
             <i data-lucide="shield-check"></i> पासवर्ड परिवर्तन (Change Admin Password)
           </div>
-          <button type="button" class="app-modal-close-btn" onclick="PortalDashboard.closeAdminPasswordConfirmModal()" aria-label="Close">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" onclick="PortalDashboard.closeAdminPasswordConfirmModal()" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -2421,6 +2511,37 @@
       </div>
     </div>
 
+    <!-- मोडल ७.२: डेरावाला पासवर्ड परिवर्तन पुष्टि मोडल (Tenant Password Change Confirmation Modal) -->
+    <div id="tenant_password_confirm_dialog_modal" class="app-modal-overlay hide" role="dialog" aria-modal="true">
+      <div class="app-modal-card" style="max-width: 480px;">
+        <div class="app-modal-header">
+          <div class="app-modal-title">
+            <i data-lucide="shield-alert"></i> पासवर्ड परिवर्तन पुष्टि (Confirm Password Change)
+          </div>
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" onclick="PortalDashboard.closeTenantPasswordConfirmModal()" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="app-modal-body" style="padding: 20px;">
+          <div style="background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.3); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 12px;">
+            <i data-lucide="alert-triangle" style="color: #facc15; width: 22px; height: 22px; flex-shrink: 0; margin-top: 2px;"></i>
+            <div style="font-size: 13px; color: var(--text); line-height: 1.5;">
+              <strong style="color: #fef08a; display: block; margin-bottom: 4px;">Are you sure you want to change your password?</strong>
+              के तपाईं आफ्नो डेरावाला खाताको पासवर्ड परिवर्तन गर्न निश्चित हुनुहुन्छ? यो कार्यले तपाईंको पुरानो पासवर्डलाई नयाँ पासवर्डले विस्थापित गर्नेछ।
+            </div>
+          </div>
+        </div>
+        <div class="app-modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="modern-secondary-btn modal-close-btn px-4 py-2" onclick="PortalDashboard.closeTenantPasswordConfirmModal()">
+            रद्द गर्नुहोस् (Cancel)
+          </button>
+          <button type="button" class="modern-primary-action-btn modal-close-btn px-4 py-2" id="btn_confirm_tenant_change_pwd" onclick="PortalDashboard.executeTenantPasswordChange()" style="width: auto;">
+            <i data-lucide="check"></i> पुष्टि गर्नुहोस् (Yes, Change)
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- मोडल: विस्तृत भुक्तानी निर्देशिका मोडल (Payment Guide Modal - Rentee) -->
     <div id="payment_guide_modal" class="app-modal-overlay hide" role="dialog" aria-modal="true">
       <div class="app-modal-card" style="max-width: 620px;">
@@ -2428,7 +2549,7 @@
           <div class="app-modal-title">
             <i data-lucide="book-open"></i> पोर्टलबाट अनलाइन भुक्तानी गर्ने तरिका (Payment Guide)
           </div>
-          <button type="button" class="modal-close-btn" onclick="PortalDashboard.closePaymentGuideModal()">
+          <button type="button" class="app-modal-close-btn modal-close-btn px-4 py-2" onclick="PortalDashboard.closePaymentGuideModal()">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -2516,7 +2637,7 @@
           </div>
         </div>
         <div class="app-modal-footer">
-          <button type="button" class="modern-secondary-btn" onclick="PortalDashboard.closePaymentGuideModal()">
+          <button type="button" class="modern-secondary-btn modal-close-btn px-4 py-2" onclick="PortalDashboard.closePaymentGuideModal()">
             बन्द गर्नुहोस्
           </button>
           <button type="button" class="modern-primary-action-btn" style="width: auto; padding: 10px 20px;" onclick="PortalDashboard.closePaymentGuideModal(); PortalDashboard.openPaymentModal();">

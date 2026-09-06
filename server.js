@@ -740,18 +740,33 @@ app.get('/api/jabegu-rent-portal/rentee/profile/:username', async (req, res) => 
 
 // 7. Profile Update Requests
 app.post('/api/jabegu-rent-portal/rentee/request-profile-update', (req, res) => {
-  const { tenantUsername, fullName, phone } = req.body || {};
-  if (!tenantUsername || !fullName) {
+  const { tenantUsername, fullName, phone, requestedFullName, requestedPhone } = req.body || {};
+  const name = requestedFullName || fullName;
+  const ph = requestedPhone !== undefined ? requestedPhone : (phone || '');
+  const authHeader = req.headers['authorization'] || '';
+  let tokenUser = '';
+  if (authHeader.startsWith('Bearer ')) {
+    const t = authHeader.slice(7).trim();
+    if (t.startsWith('jwt-')) {
+      const parts = t.split('-');
+      if (parts.length >= 2) tokenUser = parts[1];
+    }
+  }
+  const effectiveUsername = (tenantUsername || tokenUser || '').trim().toLowerCase();
+
+  if (!effectiveUsername || !name) {
     return res.status(400).json({ error: 'डेरावाला र पूरा नाम आवश्यक छ।' });
   }
 
   const store = loadStore();
-  const u = String(tenantUsername).trim().toLowerCase();
+  const u = effectiveUsername;
   const newReq = {
     id: `REQ-${Date.now()}`,
     tenantUsername: u,
-    fullName: fullName.trim(),
-    phone: phone ? phone.trim() : '',
+    fullName: name.trim(),
+    phone: ph ? String(ph).trim() : '',
+    requestedFullName: name.trim(),
+    requestedPhone: ph ? String(ph).trim() : '',
     status: 'pending',
     date: new Date().toLocaleDateString('ne-NP'),
     createdAt: new Date().toISOString()
@@ -1267,7 +1282,10 @@ app.get(['/api/jabegu-rent-portal/rentee/payment-proof/:filename', '/rentee/paym
   // Fallback to remote API
   try {
     const targetUrl = `${REMOTE_API_BASE}/rentee/payment-proof/${encodeURIComponent(cleanName)}`;
-    const remoteRes = await axios.get(targetUrl, { responseType: 'arraybuffer', timeout: 5000 });
+    const authHeader = req.headers['authorization'] || (req.query && req.query.token ? `Bearer ${req.query.token}` : '');
+    const headers = {};
+    if (authHeader) headers['Authorization'] = authHeader;
+    const remoteRes = await axios.get(targetUrl, { responseType: 'arraybuffer', timeout: 5000, headers });
     if (remoteRes.status === 200) {
       if (remoteRes.headers['content-type']) {
         res.setHeader('Content-Type', remoteRes.headers['content-type']);

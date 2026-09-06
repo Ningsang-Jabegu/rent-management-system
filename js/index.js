@@ -2238,17 +2238,89 @@ const PortalDashboard = {
     $container.html(html);
   },
 
+  modalRulesList: [],
+
+  renderStackedRulesList: function () {
+    const $container = $('#rules_stacked_container');
+    const $badge = $('#rules_count_badge');
+    if (!$container.length) return;
+
+    const list = this.modalRulesList || [];
+    if ($badge.length) $badge.text(`${list.length} नियमहरू`);
+
+    if (list.length === 0) {
+      $container.html('<div style="font-size: 12px; color: var(--muted); text-align: center; padding: 12px;">कुनै नियम थपिएको छैन। तलको बक्समा नयाँ नियम लेखेर थप्नुहोस्।</div>');
+      return;
+    }
+
+    const html = list.map((rule, idx) => `
+      <div class="stacked-rule-item" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;">
+        <div style="display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--text); line-height: 1.5; word-break: break-word;">
+          <span style="font-weight: 700; color: var(--accent); flex-shrink: 0;">${idx + 1}.</span>
+          <span>${rule}</span>
+        </div>
+        <button type="button" class="btn-delete-notice" onclick="PortalDashboard.removeStackedRule(${idx})" title="यो नियम हटाउनुहोस्" style="padding: 4px 8px; font-size: 11px; flex-shrink: 0;">
+          <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+        </button>
+      </div>
+    `).join('');
+
+    $container.html(html);
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  },
+
+  handleAddRuleEntry: function () {
+    const text = $('#edit_rules_textarea').val().trim();
+    if (!text) {
+      alert('कृपया पहिले नियम प्रविष्ट गर्नुहोस्।');
+      return;
+    }
+    const newEntries = text.split('\n').map(l => l.replace(/^\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+    if (newEntries.length === 0) return;
+
+    if (!Array.isArray(this.modalRulesList)) {
+      this.modalRulesList = [];
+    }
+
+    // Stack (prepend) the sentence in the container directly above the text area while preserving order
+    for (let i = newEntries.length - 1; i >= 0; i--) {
+      this.modalRulesList.unshift(newEntries[i]);
+    }
+
+    $('#edit_rules_textarea').val('');
+    this.renderStackedRulesList();
+  },
+
+  removeStackedRule: function (idx) {
+    if (Array.isArray(this.modalRulesList)) {
+      this.modalRulesList.splice(idx, 1);
+      this.renderStackedRulesList();
+    }
+  },
+
   openEditRulesModal: function () {
-    const rules = this.currentHouseRules || [];
-    $('#edit_rules_textarea').val(rules.join('\n'));
+    const rules = Array.isArray(this.currentHouseRules) ? [...this.currentHouseRules] : [];
+    this.modalRulesList = rules;
+    $('#edit_rules_textarea').val('');
+    this.renderStackedRulesList();
     $('#edit_rules_modal').removeClass('hide');
     this.resetModalScroll('#edit_rules_modal');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   },
 
   submitEditRulesAction: async function () {
+    // If user typed something in textarea but didn't click Add, prepend it now
     const text = $('#edit_rules_textarea').val().trim();
-    const rules = text.split('\n').map(l => l.replace(/^\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+    if (text) {
+      const newEntries = text.split('\n').map(l => l.replace(/^\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+      for (let i = newEntries.length - 1; i >= 0; i--) {
+        this.modalRulesList.unshift(newEntries[i]);
+      }
+      $('#edit_rules_textarea').val('');
+      this.renderStackedRulesList();
+    }
+
+    const rules = (this.modalRulesList || []).filter(Boolean);
 
     if (rules.length === 0) {
       alert('कृपया कम्तिमा एउटा नियम लेख्नुहोस्।');
@@ -2820,6 +2892,76 @@ const PortalDashboard = {
     $('#payment_guide_modal').addClass('hide');
   },
 
+  // Official Nepal Electricity Authority (NEA) progressive domestic slabs calculation
+  computeNeaTariff: function (units) {
+    const u = Math.max(0, parseFloat(units) || 0);
+    if (u === 0) {
+      return { totalBill: 0, minCharge: 0, energyCharge: 0, effectiveRate: 0 };
+    }
+
+    // Minimum service charge based on domestic consumer tier:
+    let minCharge = 30;
+    if (u <= 20) minCharge = 30;
+    else if (u <= 30) minCharge = 50;
+    else if (u <= 50) minCharge = 75;
+    else if (u <= 100) minCharge = 100;
+    else if (u <= 250) minCharge = 125;
+    else if (u <= 400) minCharge = 150;
+    else minCharge = 175;
+
+    let energyCharge = 0;
+    let remaining = u;
+
+    // Slab 1: 0 - 20 (up to 20 units @ 3.00)
+    const slab1 = Math.min(remaining, 20);
+    energyCharge += slab1 * 3.0;
+    remaining -= slab1;
+
+    // Slab 2: 21 - 30 (next 10 units @ 7.00)
+    if (remaining > 0) {
+      const slab2 = Math.min(remaining, 10);
+      energyCharge += slab2 * 7.0;
+      remaining -= slab2;
+    }
+
+    // Slab 3: 31 - 50 (next 20 units @ 8.50)
+    if (remaining > 0) {
+      const slab3 = Math.min(remaining, 20);
+      energyCharge += slab3 * 8.5;
+      remaining -= slab3;
+    }
+
+    // Slab 4: 51 - 100 (next 50 units @ 9.50)
+    if (remaining > 0) {
+      const slab4 = Math.min(remaining, 50);
+      energyCharge += slab4 * 9.5;
+      remaining -= slab4;
+    }
+
+    // Slab 5: 101 - 250 (next 150 units @ 10.50)
+    if (remaining > 0) {
+      const slab5 = Math.min(remaining, 150);
+      energyCharge += slab5 * 10.5;
+      remaining -= slab5;
+    }
+
+    // Slab 6: 251 - 400 (next 150 units @ 11.50)
+    if (remaining > 0) {
+      const slab6 = Math.min(remaining, 150);
+      energyCharge += slab6 * 11.5;
+      remaining -= slab6;
+    }
+
+    // Slab 7: Above 400 units (@ 12.00)
+    if (remaining > 0) {
+      energyCharge += remaining * 12.0;
+    }
+
+    const totalBill = minCharge + energyCharge;
+    const effectiveRate = u > 0 ? (totalBill / u) : 0;
+    return { totalBill, minCharge, energyCharge, effectiveRate };
+  },
+
   recalculateBillModal: function () {
     const tenantUsername = $('#bill_tenant_select').val();
     const tenant = (this.currentTenants || []).find(t => t.username === tenantUsername);
@@ -2829,7 +2971,33 @@ const PortalDashboard = {
     const tenantRate = (tenant && tenant.electricityRatePerUnit) || (tenant && tenant.rates && tenant.rates.electricityRatePerUnit) || 12;
     const tenantRent = (tenant && tenant.floorRent !== undefined) ? Number(tenant.floorRent) : 0;
 
-    const rate = Number($('#bill_rate_per_unit').val()) || tenantRate;
+    // Sub-meter NEA Calculation
+    const mainUnitsVal = $('#mainMeterUnits').val();
+    const tenantUnitsVal = $('#tenantUnits').val();
+    const mainUnits = (mainUnitsVal !== '' && mainUnitsVal !== null && !isNaN(Number(mainUnitsVal))) ? Math.max(0, Number(mainUnitsVal)) : null;
+    const subTenantUnits = (tenantUnitsVal !== '' && tenantUnitsVal !== null && !isNaN(Number(tenantUnitsVal))) ? Math.max(0, Number(tenantUnitsVal)) : null;
+
+    let computedEffectiveRate = null;
+    if (mainUnits !== null && mainUnits > 0) {
+      const neaData = this.computeNeaTariff(mainUnits);
+      computedEffectiveRate = neaData.effectiveRate;
+      const tenantCharge = (subTenantUnits !== null) ? (subTenantUnits * computedEffectiveRate) : 0;
+
+      $('#preview_building_nea_bill').text(`${mainUnits} Units | रू ${neaData.totalBill.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+      $('#preview_nea_effective_rate').text(`Rs. ${computedEffectiveRate.toFixed(2)} / unit (रू ${computedEffectiveRate.toFixed(2)})`);
+      $('#preview_tenant_proportional_elec').text(`रू ${tenantCharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+
+      // Set calculated rate into rate per unit input if computed
+      if (computedEffectiveRate > 0) {
+        $('#bill_rate_per_unit').val(computedEffectiveRate.toFixed(2));
+      }
+    } else {
+      $('#preview_building_nea_bill').text('० Units | रू ०.००');
+      $('#preview_nea_effective_rate').text('Rs. 0.00 / unit (रू ०.००)');
+      $('#preview_tenant_proportional_elec').text('रू ०.००');
+    }
+
+    const rate = Number($('#bill_rate_per_unit').val()) || (computedEffectiveRate ? Number(computedEffectiveRate.toFixed(2)) : tenantRate);
     const rentInputVal = $('#bill_floor_rent').val();
     const floorRent = (rentInputVal !== '' && rentInputVal !== null && !isNaN(Number(rentInputVal)))
       ? Number(rentInputVal)
@@ -2863,7 +3031,9 @@ const PortalDashboard = {
         $wrap.attr('data-loaded-for', tenantUsername);
         $wrap.empty();
 
-        $('#bill_rate_per_unit').val(tenantRate);
+        if (!computedEffectiveRate) {
+          $('#bill_rate_per_unit').val(tenantRate);
+        }
         $('#bill_floor_rent').val(tenantRent);
 
         const prevBreakdown = (latestBill && latestBill.meterBreakdown) || [];
@@ -2920,14 +3090,14 @@ const PortalDashboard = {
         unitSummaryParts.push(`${u} (${mId})`);
       });
 
-      const currentRate = Number($('#bill_rate_per_unit').val()) || tenantRate;
+      const currentRate = Number($('#bill_rate_per_unit').val()) || rate;
       const currentRent = Number($('#bill_floor_rent').val()) || tenantRent;
       const elecAmount = totalUnits * currentRate;
       const total = elecAmount + currentRent;
       $('#calc_preview_units').text(`${totalUnits} Units (${unitSummaryParts.join(' + ')})`);
-      $('#calc_preview_elec').text(`रू ${elecAmount.toLocaleString()}`);
-      $('#calc_preview_rent').text(`रू ${currentRent.toLocaleString()}`);
-      $('#calc_preview_total').text(`रू ${total.toLocaleString()}`);
+      $('#calc_preview_elec').text(`रू ${elecAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+      $('#calc_preview_rent').text(`रू ${currentRent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+      $('#calc_preview_total').text(`रू ${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
     } else {
       $('#single_meter_block').removeClass('hide');
@@ -2939,17 +3109,26 @@ const PortalDashboard = {
         : (latestBill ? (Number(latestBill.currentMeterReading) || 0) : 0);
       $('#bill_previous_reading_display').text(`${prevReading} Units`);
 
-      const currentReading = Number($('#bill_current_reading').val()) || prevReading;
-      totalUnits = Math.max(0, currentReading - prevReading);
-      const currentRate = Number($('#bill_rate_per_unit').val()) || tenantRate;
+      const currentReadingInput = $('#bill_current_reading').val();
+      if (currentReadingInput !== '' && currentReadingInput !== null && !isNaN(Number(currentReadingInput))) {
+        const currentReading = Number(currentReadingInput);
+        totalUnits = Math.max(0, currentReading - prevReading);
+      } else if (subTenantUnits !== null && subTenantUnits > 0) {
+        // Fallback or synced from submeter tenantUnits input
+        totalUnits = subTenantUnits;
+      } else {
+        totalUnits = 0;
+      }
+
+      const currentRate = Number($('#bill_rate_per_unit').val()) || rate;
       const currentRent = Number($('#bill_floor_rent').val()) || tenantRent;
       const elecAmount = totalUnits * currentRate;
       const total = elecAmount + currentRent;
 
       $('#calc_preview_units').text(`${totalUnits} Units`);
-      $('#calc_preview_elec').text(`रू ${elecAmount.toLocaleString()}`);
-      $('#calc_preview_rent').text(`रू ${currentRent.toLocaleString()}`);
-      $('#calc_preview_total').text(`रू ${total.toLocaleString()}`);
+      $('#calc_preview_elec').text(`रू ${elecAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+      $('#calc_preview_rent').text(`रू ${currentRent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+      $('#calc_preview_total').text(`रू ${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
     }
   },
 
@@ -3223,8 +3402,10 @@ const PortalDashboard = {
     }
   },
 
-  // Issue 11: Rentee Password Change (Requires currentPassword, newPassword, confirmPassword)
-  submitRenteeChangePasswordAction: async function () {
+  // Issue 11: Rentee Password Change (Confirmation Dialog UX & API execution)
+  pendingRenteePasswordChange: null,
+
+  submitRenteeChangePasswordAction: function () {
     const currentPassword = $('#rentee_current_password').val().trim();
     const newPassword = $('#rentee_new_password').val().trim();
     const confirmPassword = $('#rentee_confirm_password').val().trim();
@@ -3246,17 +3427,43 @@ const PortalDashboard = {
       return;
     }
 
+    this.pendingRenteePasswordChange = { currentPassword, newPassword };
+    $('#tenant_password_confirm_dialog_modal').removeClass('hide');
+    this.resetModalScroll('#tenant_password_confirm_dialog_modal');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  },
+
+  closeTenantPasswordConfirmModal: function () {
+    this.pendingRenteePasswordChange = null;
+    $('#tenant_password_confirm_dialog_modal').addClass('hide');
+  },
+
+  executeTenantPasswordChange: async function () {
+    const data = this.pendingRenteePasswordChange;
+    if (!data) {
+      this.closeTenantPasswordConfirmModal();
+      return;
+    }
+    const { currentPassword, newPassword } = data;
+    const $msg = $('#rentee_change_pwd_msg');
+
+    $('#btn_confirm_tenant_change_pwd').prop('disabled', true).text('परिवर्तन हुँदैछ...');
     $('#btn_rentee_change_pwd').prop('disabled', true).text('परिवर्तन हुँदैछ...');
 
     try {
       await ApiService.renteeChangePassword(this.currentUsername, currentPassword, newPassword);
+      this.closeTenantPasswordConfirmModal();
       $msg.css('color', '#86efac').text('पासवर्ड सफलतापूर्वक परिवर्तन भयो!');
       $('#rentee_change_password_form')[0].reset();
-      alert('तपाईंको पासवर्ड सफलतापूर्वक परिवर्तन भयो!');
+      alert('पासवर्ड सफलतापूर्वक परिवर्तन भयो!');
     } catch (err) {
+      this.closeTenantPasswordConfirmModal();
       $msg.css('color', '#ff8c8c').text(err.message || 'पासवर्ड परिवर्तन असफल भयो।');
+      alert(err.message || 'पासवर्ड परिवर्तन असफल भयो।');
     } finally {
+      $('#btn_confirm_tenant_change_pwd').prop('disabled', false).html('<i data-lucide="check"></i> पुष्टि गर्नुहोस् (Yes, Change)');
       $('#btn_rentee_change_pwd').prop('disabled', false).text('पासवर्ड अद्यावधिक गर्नुहोस्');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
     }
   },
 
@@ -3477,17 +3684,42 @@ const PortalDashboard = {
       $tenantContainer.html(tenantHtml);
     }
 
-    // Render for Admin
+    // Render for Admin - Table and Card views with clean, plain typography <span> (no badge/pill styling)
+    const $adminTableBody = $('#admin_posted_notices_table_body');
+    if ($adminTableBody.length) {
+      if (notices.length === 0) {
+        $adminTableBody.html('<tr><td colspan="5" style="text-align:center; padding: 18px; color: var(--muted);">कुनै सूचना प्रकाशित गरिएको छैन।</td></tr>');
+      } else {
+        const tableHtml = notices.map(n => `
+          <tr data-notice-id="${n.id}">
+            <td style="white-space: nowrap; font-size: 12px; color: var(--muted);">${n.date || 'हालै'}</td>
+            <td style="font-weight: 600; color: var(--text);">${n.title}</td>
+            <td style="font-size: 12px; color: var(--text-soft); line-height: 1.5; max-width: 320px;">${n.message}</td>
+            <td>
+              <span class="notice-status-text" style="font-weight: 500; font-size: 13px; color: var(--text);">${n.urgency || 'सामान्य'}</span>
+            </td>
+            <td style="text-align: right; white-space: nowrap;">
+              <button type="button" class="btn-delete-notice" onclick="PortalDashboard.deleteNoticeAction('${n.id}')" title="यो सूचना मेटाउनुहोस्">
+                <i data-lucide="trash-2"></i> हटाउनुहोस्
+              </button>
+            </td>
+          </tr>
+        `).join('');
+        $adminTableBody.html(tableHtml);
+      }
+    }
+
     const $adminContainer = $('#admin_notices_container');
     if ($adminContainer.length) {
-      const adminHtml = notices.map(n => {
-        const badgeClass = (n.urgency && n.urgency.includes('जरूरी')) ? 'status-pending' : 'status-paid';
-        return `
+      if (notices.length === 0) {
+        $adminContainer.html('<p class="empty-state-notice">कुनै सूचना प्रकाशित गरिएको छैन।</p>');
+      } else {
+        const adminHtml = notices.map(n => `
           <div class="content-glass-card" style="margin-bottom: 12px;" data-notice-id="${n.id}">
             <div class="card-header-inline">
               <h5 style="margin: 0; font-size: 14px; font-weight: 700;"><i data-lucide="bell"></i> ${n.title}</h5>
               <div style="display:flex; align-items:center; gap: 8px;">
-                <span class="badge ${badgeClass}">${n.urgency || 'सामान्य'}</span>
+                <span class="notice-status-text" style="font-weight: 500; font-size: 13px; color: var(--text);">${n.urgency || 'सामान्य'}</span>
                 <button type="button" class="btn-delete-notice" onclick="PortalDashboard.deleteNoticeAction('${n.id}')" title="यो सूचना मेटाउनुहोस्">
                   <i data-lucide="trash-2"></i> हटाउनुहोस्
                 </button>
@@ -3500,9 +3732,9 @@ const PortalDashboard = {
               मिति: ${n.date || 'हालै'}
             </div>
           </div>
-        `;
-      }).join('');
-      $adminContainer.html(adminHtml);
+        `).join('');
+        $adminContainer.html(adminHtml);
+      }
     }
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
