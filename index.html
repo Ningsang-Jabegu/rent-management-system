@@ -5,16 +5,38 @@
     <title>जबेगु निवास - WiFi & Rent Portal</title>
     <meta name="viewport" content="initial-scale=1.0, width=device-width" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta http-equiv="Expires" content="0" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Cache-Control" content="no-cache" />
-    <link rel="icon" href="./img/logo.png" />
+    <meta
+      name="description"
+      content="जबेगु निवास घरभाडा तथा विजुली महसुल व्यवस्थापन पोर्टल (Jabegu Niwas Rent and Electricity Billing Management Portal)."
+    />
+    <meta property="og:title" content="जबेगु निवास - WiFi & Rent Portal" />
+    <meta
+      property="og:description"
+      content="जबेगु निवास घरभाडा तथा विजुली महसुल व्यवस्थापन पोर्टल (Jabegu Niwas Rent and Electricity Billing Management Portal)."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="./img/logo.webp" type="image/webp" />
+    <link rel="alternate icon" href="./img/logo.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Merriweather:wght@300;400;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=DM+Serif+Display&display=swap"
-      rel="stylesheet"
     />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Merriweather:wght@300;400;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=DM+Serif+Display&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Merriweather:wght@300;400;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=DM+Serif+Display&display=swap"
+      />
+    </noscript>
     <link rel="stylesheet" type="text/css" href="./css/index.css" />
   </head>
 
@@ -137,11 +159,17 @@
           <div class="content-decoration-wrapper">
             <div class="deco-top">
               <div class="content-logo-wrapper">
-                <img
-                  class="content-logo"
-                  src="./img/logo.png"
-                  alt="जबेगु निवास"
-                />
+                <picture>
+                  <source srcset="./img/logo.webp" type="image/webp" />
+                  <img
+                    class="content-logo"
+                    src="./img/logo.png"
+                    alt="जबेगु निवास"
+                    width="237"
+                    height="240"
+                    fetchpriority="high"
+                  />
+                </picture>
               </div>
               <div class="portal-name-devanagari">जबेगु निवास</div>
               <div class="portal-subtitle">Jabegu Niwas</div>
@@ -279,6 +307,6 @@
     </div>
 
     <script type="text/javascript" src="./js/jquery/jquery.min.js"></script>
-    <script type="text/javascript" src="./js/index.js"></script>
+    <script type="text/javascript" src="./js/login.min.js"></script>
   </body>
 </html>

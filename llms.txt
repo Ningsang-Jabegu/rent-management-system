@@ -1,0 +1,9 @@
+# Jabegu Niwas Rent Portal
+
+> A secure, private residential rent and utility billing management portal for tenants and management of Jabegu Niwas.
+
+This portal provides tenant authentication, monthly electricity sub-meter calculation, billing invoice history, house rules, maintenance request logging, and QR payment verification. Because this is a private family residential portal, private tenancy records and financial statements are restricted to authenticated sessions.
+
+## Portal Information
+- [Portal Gateway / लगइन पोर्टल](/)
+- [Tenant & Owner Dashboard / मुख्य ड्यासबोर्ड](/rent-portal.html)

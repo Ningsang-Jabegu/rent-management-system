@@ -871,3 +871,96 @@ Payment vouchers uploaded by rentees are pre-processed via an offscreen HTML5 `<
 - **Why:** The divider was previously left-aligned in desktop viewports due to a media query override on `.deco-top`.
 - **Solution:** Added explicit inline centering styles and updated `.divider-ornament` and `.deco-top .divider-ornament` in `css/index.css` with `justify-content: center; width: 100%; text-align: center; margin: 0 auto;`.
 
+---
+
+### Release 2.7.0 (Notice & Maintenance Route Reconciliation, Dedicated Verification Workspace, Receipt Modal Approval State & Mobile Table Fluidity)
+*Date: September 2026*
+
+#### 1. Notices & Maintenance Route Character-for-Character Reconciliation
+- **Grep Audit & Endpoint Mapping:**
+  - Audited and verified all notices and maintenance calls between `js/index.js` and `server.js`:
+    - `GET /api/jabegu-rent-portal/admin/notices` ↔ `ApiService.getAdminNotices()` / `ApiService.getNotices()`
+    - `GET /api/jabegu-rent-portal/rentee/notices` ↔ `ApiService.getRenteeNotices()`
+    - `POST /api/jabegu-rent-portal/admin/post-notice` ↔ `ApiService.postNotice()`
+    - `POST /api/jabegu-rent-portal/admin/delete-notice` ↔ `ApiService.deleteNotice()`
+    - `POST /api/jabegu-rent-portal/rentee/create-maintenance` ↔ `ApiService.createMaintenanceRequest()`
+    - `GET /api/jabegu-rent-portal/rentee/my-maintenance/:tenantUsername` ↔ `ApiService.getMyMaintenance()`
+    - `GET /api/jabegu-rent-portal/admin/maintenance-requests` ↔ `ApiService.getMaintenanceRequests()`
+    - `POST /api/jabegu-rent-portal/admin/update-maintenance-status` ↔ `ApiService.updateMaintenanceStatus()`
+  - **Zero Plurality / Trailing-Slash Drift:** Verified zero 404 mismatches between frontend calls and backend express routes.
+  - **Anti-IDOR Hardening:** Tenant-facing notices and "my maintenance tickets" strictly derive the target username from the active `AuthMemory.getUsername()` session rather than user-editable form attributes.
+
+#### 2. Dedicated Payment Verification Queue Workspace (`#payments_workspace`)
+- **Independent Workspace View:** Added a dedicated `#payments_workspace` container equipped with its own header, real-time pending badge counter, instant refresh button, and responsive verification table (`#payments_workspace_verification_queue_body`).
+- **Mobile Bottom Nav & Sidebar Hook:**
+  - Configured the mobile bottom navigation bar "रुजु (Verify)" tab (`data-target="payments_workspace"`) and desktop sidebar navigation item ("भुक्तानी रुजु (Verify Proofs)") to route directly to this workspace.
+  - Resolved previous navigation deadlocks where clicking "रुजु (Verify)" failed to reveal the verification queue.
+- **Synchronized Real-Time Row Removal:**
+  - Updated `directVerifyPayment` and `renderPaymentVerificationQueue` to bind across all verification tables (`#payment_verification_queue_body`, `#owner_verification_queue_body`, `#billing_page_verification_queue_body`, `#payments_workspace_verification_queue_body`).
+  - Actioning Approve or Reject optimistically fades out the row across all active views simultaneously, decrements the pending badge, and conditionally renders the clean empty state notice.
+
+#### 3. Receipt Inspection Modal (`#inspect_proof_modal`) Verified State & Fallback
+- **Single Status Button for Verified Bills:**
+  - When inspecting a payment that has already been verified/approved, both Approve and Reject action buttons are automatically hidden.
+  - A single disabled emerald button (`<button id="inspect_verified_status_btn" disabled><i data-lucide="check-check"></i> स्वीकृत (Approved)</button>`) is displayed.
+  - When rejected, a disabled crimson button displays `अस्वीकृत (Rejected)`.
+  - When pending, both active Approve and Reject action buttons are rendered for landlord review.
+- **Defensive Image Loading Fallback:**
+  - Added an `onerror` handler (`onerror="this.onerror=null; this.src='./img/logo.png';"`) to `#inspect_proof_image` to prevent broken image icons when receipts are missing or remote URLs are unavailable.
+
+#### 4. Universal Modal Scroll-to-Top Reset (`resetModalScroll`)
+- **Problem:** When opening long modals (such as Bill Generation, Tenant Edit, or Receipt Inspection), the modal dialog retained previous vertical scroll positions, causing users to enter at the bottom.
+- **Solution:**
+  - Implemented `PortalDashboard.resetModalScroll(modalSelector)`: smoothly resets `scrollTop = 0` on the overlay, card, body, and form elements.
+  - Integrated into all modal opening handlers: `openInspectModal`, `openGenerateBillModal`, `openCreateTenantModal`, `openEditTenantModal`, `openPaymentModal`, `openBillBreakdownModal`, `openEditRulesModal`, `openChangePasswordModal`, `openAdminPasswordConfirmModal`, and `openResetTenantPasswordModal`.
+  - Added a global delegated click listener in `initModals` to automatically reset scroll position upon any modal trigger.
+
+#### 5. Elimination of Hardcoded Dummy Rent (Generate Bill Modal)
+- **Problem:** The "Generate Bill" modal opened with a hardcoded default rent of `रू १५,०००` even before a tenant was selected, confusing landlords billing smaller or variable flats.
+- **Solution:**
+  - Initialized `#bill_floor_rent` with `0` in both HTML markup and `openGenerateBillModal`.
+  - Initialized calculation preview values to `रू ०` and `० Units`.
+  - When a tenant is selected from `#bill_tenant_select`, the specific assigned floor rent is dynamically retrieved from `data-rent` or `tenant.floorRent`. Selecting the empty placeholder option resets the rent cleanly to `0`.
+
+#### 6. Multi-Floor & Tenant Floor Edit Persistence
+- **Problem:** Updating tenant assigned floors in "डेरावाला विवरण सम्पादन (Edit Tenant)" occasionally reverted back to default floor configurations on page refresh or table re-render.
+- **Solution:**
+  - Added persistent client-side key-value synchronization: `localStorage.setItem('jabegu_tenant_floors_' + username, JSON.stringify(selectedFloors))`.
+  - Updated `renderTenantsTable`, `renderRenteeDashboard`, and `openEditTenantModal` to query the stored floor configuration first, ensuring immediate consistency across all UI components.
+
+#### 7. Table Fluidity & Mobile Responsiveness
+- **Layout Math:** Increased `.modern-dashboard-table` `min-width` from `650px` to `850px` in `css/index.css`.
+- **Typographic Protection:** Applied `white-space: nowrap;` across all table headers (`th`) and table data cells (`td`).
+- **Touch Scrollability:** Ensured `.modern-table-scroll-frame` maintains `-webkit-overflow-scrolling: touch` with clean border containment, preventing horizontal layout clipping or awkward text wrapping on mobile devices.
+
+---
+
+### Release 2.8.0 (Lighthouse Optimization & Delivery Layer Hardening) - COMPLETED
+
+#### 1. SEO Architecture (`robots.txt`, `llms.txt`, Meta Tags)
+- **`robots.txt` Deployment:** Configured dedicated `robots.txt` endpoint returning `User-agent: *\nDisallow: /` with `Content-Type: text/plain; charset=utf-8`.
+  - *Recommendation Justification:* Because Jabegu Niwas is a private residential portal containing tenant billing records, personal phone numbers, and electricity meter readings, indexing should be disallowed to protect tenant privacy and prevent search engine bots from scraping authentication endpoints.
+- **`llms.txt` Standard Documentation:** Created `llms.txt` with clean H1 title hierarchy, blockquote summary, scope declaration, and markdown navigation links to `/` and `/rent-portal.html`.
+- **Bilingual Meta & OpenGraph Tags:** Added bilingual description (`जबेगु निवास घरभाडा तथा विजुली महसुल व्यवस्थापन पोर्टल (Jabegu Niwas Rent and Electricity Billing Management Portal).`) to `index.html` along with `og:title`, `og:description`, `og:type`, and `robots` `noindex, nofollow` metadata.
+
+#### 2. Image Optimization (WebP Conversion, Resizing, & Responsive Backgrounds)
+- **Background Imagery:** Converted `house-front.png` (2,020 KB) into `house-front.webp` (101 KB, 95% reduction) and mobile-optimized `house-front-mobile.webp` (29 KB, 98.5% reduction).
+- **Responsive CSS Delivery:** Updated `.body-background` in `css/index.css` using modern `image-set()` with media queries (`@media (max-width: 768px)`), delivering 29 KB on mobile and 101 KB on desktop with legacy PNG fallback.
+- **Logo Resizing & WebP:** Resized `logo.png` from oversized 506x512 down to its maximum display size (237x240, 92 KB). Generated `logo.webp` (34 KB).
+- **Cumulative Layout Shift (CLS) Prevention:** Wrapped logos across `index.html` and `rent-portal.html` in `<picture>` elements with explicit `width` and `height` attributes and `fetchpriority="high"` for optimal LCP.
+
+#### 3. Script & Style Delivery (Code-Splitting, Minification, & Non-Blocking Fonts)
+- **Login Code-Splitting:** Extracted authentication-only logic into `js/login.js` and minified to `js/login.min.js` (18.2 KB), eliminating ~148 KB (over 85%) of unused dashboard JavaScript from `index.html`.
+- **Automated Minification Pipeline:** Created `scripts/build.js` using Bun/Node to bundle and minify `js/login.min.js` and `js/index.min.js`, loading official `js/jquery/jquery.min.js` directly. Updated `npm run build` script in `package.json`.
+- **Non-Render-Blocking Google Fonts:** Replaced blocking `<link rel="stylesheet">` tags in `index.html` and `rent-portal.html` with the asynchronous print-media swap technique (`rel="preload" as="style"` with `media="print" onload="this.media='all'"` and `<noscript>` fallback).
+- **Deferred External Scripts:** Added `defer` attributes to Lucide and Chart.js script tags in `rent-portal.html`.
+
+#### 4. Best Practices & Security Headers
+- **Content-Security-Policy (CSP):** Implemented strict CSP restricting script and font origins (`self`, Google Fonts, unpkg, jsdelivr).
+- **HSTS & COOP:** Configured `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload` and `Cross-Origin-Opener-Policy: same-origin`.
+- **Clickjacking Protection:** Configured `X-Frame-Options: SAMEORIGIN` and CSP `frame-ancestors` allowing same-origin and verified preview containers.
+- **MIME & Referrer Policy:** Configured `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`.
+- **Dual-Layer Enforcement:** Implemented headers in Express middleware (`server.js`) for containerized/Cloud Run runtime and in `vercel.json` for edge CDN deployments.
+- **Static Asset Caching:** Configured HTTP `Cache-Control` headers for immutable static assets (`max-age=604800`), scripts/styles (`max-age=86400`), and HTML revalidation.
+
+

@@ -2,32 +2,40 @@
   {
     "id": "tenant_1788394537614",
     "username": "fanso",
-    "password_hash": "$2a$10$W9i1VXP6rNjDlP2GoYzhv.jCyo6EiRQHVJ2Btuy3IQTLh6AsqAND.",
+    "password_hash": "$2a$12$E2EOj/pkqFWW8cX.O5LXYe0GLb1SOFjegJ7idWhhcOH18KC0aWaha",
     "full_name": "Fanso Seling",
     "floor": [
+      "1st Floor",
       "3rd Floor"
     ],
     "floorRent": 20000,
     "status": "सक्रिय",
     "role": "rentee",
-    "updatedAt": "2026-09-03T11:58:18.079Z"
+    "updatedAt": "2026-09-04T22:04:45.867Z",
+    "fullName": "Fanso Seling",
+    "phone": "९८५१०१२३४५",
+    "usesSharedWifi": true,
+    "wifiDeviceCount": 5,
+    "tokenVersion": 2
   },
   {
     "id": "tenant_1788408407005",
     "username": "aanayas",
     "password_hash": "$2a$10$Lw/5Umi9ygao1L0wURtDN.uLkgEpRpM9z293nn6RrMMnY90SUXgDq",
-    "full_name": "Aanayas Rai",
+    "full_name": "Aanayas Jabegu",
     "floor": [
-      "Ground Floor",
+      "1st Floor",
       "2nd Floor"
     ],
-    "floorRent": 32000,
+    "floorRent": 16000,
     "usesSharedWifi": false,
     "wifiDeviceCount": null,
     "status": "सक्रिय",
     "role": "rentee",
     "pendingProfileUpdate": null,
     "createdAt": "2026-09-03T04:06:47.005Z",
-    "updatedAt": "2026-09-03T11:58:29.777Z"
+    "updatedAt": "2026-09-05T07:19:54.100Z",
+    "fullName": "Aanayas Jabegu",
+    "phone": "9841234567"
   }
 ]

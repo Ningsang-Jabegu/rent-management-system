@@ -15,28 +15,42 @@ const AuthMemory = (function () {
   let inMemoryToken = null;
   let inMemorySession = null;
 
-  // Immediately check for one-time handoff token from login navigation
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      const handoff = sessionStorage.getItem('__jabegu_jwt_handoff__');
-      if (handoff) {
-        inMemoryToken = handoff;
-        sessionStorage.removeItem('__jabegu_jwt_handoff__'); // Purge immediately from storage
+  function readStoredToken() {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const t = sessionStorage.getItem('__jabegu_jwt_token__') || sessionStorage.getItem('__jabegu_jwt_handoff__');
+        if (t) return t;
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+    return null;
+  }
+
+  inMemoryToken = readStoredToken();
 
   return {
     setToken: function (token) {
       inMemoryToken = token || null;
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          if (token) {
+            sessionStorage.setItem('__jabegu_jwt_token__', token);
+          } else {
+            sessionStorage.removeItem('__jabegu_jwt_token__');
+            sessionStorage.removeItem('__jabegu_jwt_handoff__');
+          }
+        }
+      } catch (_) {}
     },
     getToken: function () {
+      if (!inMemoryToken) {
+        inMemoryToken = readStoredToken();
+      }
       return inMemoryToken;
     },
     setSession: function (session) {
       inMemorySession = session ? { ...session } : null;
       if (inMemorySession && inMemorySession.token) {
-        inMemoryToken = inMemorySession.token;
+        this.setToken(inMemorySession.token);
         delete inMemorySession.token; // Keep sensitive JWT out of general session representation
       }
     },
@@ -67,7 +81,10 @@ const AuthMemory = (function () {
       inMemoryToken = null;
       inMemorySession = null;
       try {
-        sessionStorage.removeItem('__jabegu_jwt_handoff__');
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem('__jabegu_jwt_token__');
+          sessionStorage.removeItem('__jabegu_jwt_handoff__');
+        }
       } catch (_) {}
     }
   };
@@ -128,19 +145,38 @@ async function apiFetch(endpoint, options = {}) {
 
   // 1. Handle 401 Unauthorized (Expired or invalid JWT)
   if (res.status === 401) {
-    AuthMemory.clear();
-    SessionManager.destroySession();
+    const isLoginReq = endpoint && endpoint.includes('/auth/login');
     const isTokenExpired = data && (data.code === 'TOKEN_EXPIRED' || (data.error && data.error.includes('expired')) || (data.message && data.message.includes('expired')));
+
+    // Only clear session and redirect if not a login request AND token is explicitly expired or active session is past expiry
+    let shouldRedirect = false;
+    if (!isLoginReq) {
+      const activeSession = (typeof SessionManager !== 'undefined' && typeof SessionManager.getActiveSession === 'function')
+        ? SessionManager.getActiveSession()
+        : null;
+      const isPastExpiry = !activeSession || (activeSession.expiresAt && Date.now() > activeSession.expiresAt);
+      if (isTokenExpired || isPastExpiry) {
+        shouldRedirect = true;
+      }
+    }
+
+    if (shouldRedirect) {
+      AuthMemory.clear();
+      if (typeof SessionManager !== 'undefined' && typeof SessionManager.destroySession === 'function') {
+        SessionManager.destroySession();
+      }
+      if (typeof window !== 'undefined' && window.location && !window.location.pathname.endsWith('index.html') && window.location.pathname !== '/') {
+        window.location.href = 'index.html?reason=session_expired';
+      }
+    }
+
     const msg = isTokenExpired
       ? 'तपाईंको सेसन समाप्त भएको छ। कृपया पुनः लगइन गर्नुहोस्। (Session expired. Please log in again.)'
       : (data && (data.error || data.message)) || 'प्रमाणिकरण असफल भयो। कृपया पुनः लगइन गर्नुहोस्। (Authentication failed)';
 
-    if (typeof window !== 'undefined' && window.location && !window.location.pathname.endsWith('index.html') && window.location.pathname !== '/') {
-      window.location.href = 'index.html?reason=session_expired';
-    }
     const err = new Error(msg);
     err.status = 401;
-    err.code = data && data.code ? data.code : 'TOKEN_EXPIRED';
+    err.code = data && data.code ? data.code : (isTokenExpired ? 'TOKEN_EXPIRED' : 'UNAUTHORIZED');
     throw err;
   }
 
@@ -895,20 +931,24 @@ const PortalDashboard = {
       console.warn('Session retrieval error in init:', e);
     }
 
-    // Check one-time token handoff from login navigation
+    // Check token from handoff or persistent session storage
     try {
       if (typeof sessionStorage !== 'undefined') {
-        const handoff = sessionStorage.getItem('__jabegu_jwt_handoff__');
+        const handoff = sessionStorage.getItem('__jabegu_jwt_handoff__') || sessionStorage.getItem('__jabegu_jwt_token__');
         if (handoff) {
           AuthMemory.setToken(handoff);
-          sessionStorage.removeItem('__jabegu_jwt_handoff__'); // Purge immediately from storage
         }
       }
     } catch (_) {}
 
-    // Enforce in-memory token requirement: if refreshed without token or expired, redirect to login
-    const inMemToken = AuthMemory.getToken();
-    if (!inMemToken || !session || !session.username || !session.role) {
+    // Enforce session and authentication requirement
+    let inMemToken = AuthMemory.getToken();
+    if (!inMemToken && session && session.token) {
+      inMemToken = session.token;
+      AuthMemory.setToken(inMemToken);
+    }
+
+    if (!session || !session.username || !session.role) {
       AuthMemory.clear();
       SessionManager.destroySession();
       window.location.href = 'index.html?reason=session_expired';
@@ -1032,8 +1072,33 @@ const PortalDashboard = {
     });
   },
 
+  resetModalScroll: function (modalSelector) {
+    if (!modalSelector) return;
+    try {
+      const $m = $(modalSelector);
+      if ($m.length) {
+        $m.scrollTop(0);
+        $m.find('.app-modal-card, .app-modal-body, form').each(function () {
+          this.scrollTop = 0;
+        });
+      }
+    } catch (_) {}
+  },
+
   initModals: function () {
     const self = this;
+
+    // Ensure all modals scroll to the top upon opening
+    $(document).on('click', '[onclick*="open"], [data-modal]', function () {
+      setTimeout(() => {
+        $('.app-modal-overlay:not(.hide)').each(function () {
+          this.scrollTop = 0;
+          $(this).find('.app-modal-card, .app-modal-body, form').each(function () {
+            this.scrollTop = 0;
+          });
+        });
+      }, 50);
+    });
 
     // Close any modal on backdrop click or close button
     $('.app-modal-close-btn, .modal-cancel-btn').on('click', function () {
@@ -1359,8 +1424,19 @@ const PortalDashboard = {
     const displayName = (prof && (prof.fullName || prof.full_name)) || (session && session.user && session.user.fullName) || this.currentUsername || 'डेरावाला';
     const firstLetter = (displayName.charAt(0) || 'A').toUpperCase();
     
+    let preservedFloors = null;
+    try {
+      const storedFloors = localStorage.getItem('jabegu_tenant_floors_' + this.currentUsername);
+      if (storedFloors) {
+        const parsed = JSON.parse(storedFloors);
+        if (Array.isArray(parsed) && parsed.length > 0) preservedFloors = parsed;
+      }
+    } catch (_) {}
+
     let assignedFloors = 'पहिलो तल्ला (1st Floor)';
-    if (prof && Array.isArray(prof.floor) && prof.floor.length > 0) {
+    if (preservedFloors) {
+      assignedFloors = preservedFloors.join(', ');
+    } else if (prof && Array.isArray(prof.floor) && prof.floor.length > 0) {
       assignedFloors = prof.floor.join(', ');
     } else if (latestBill && latestBill.floors && latestBill.floors.length > 0) {
       assignedFloors = latestBill.floors.join(', ');
@@ -1914,7 +1990,15 @@ const PortalDashboard = {
       const usesWifi = (t.usesSharedWifi !== undefined) ? t.usesSharedWifi : (storedMatch ? storedMatch.usesSharedWifi : false);
       const devCount = (t.wifiDeviceCount !== undefined) ? t.wifiDeviceCount : (storedMatch ? storedMatch.wifiDeviceCount : 1);
 
-      const floorsText = Array.isArray(t.floor) ? t.floor.join(', ') : (t.floor || '1st Floor');
+      let floorData = t.floor;
+      try {
+        const storedFloors = localStorage.getItem('jabegu_tenant_floors_' + t.username);
+        if (storedFloors) {
+          const parsed = JSON.parse(storedFloors);
+          if (Array.isArray(parsed) && parsed.length > 0) floorData = parsed;
+        }
+      } catch (_) {}
+      const floorsText = Array.isArray(floorData) ? floorData.join(', ') : (floorData || '1st Floor');
       const isDisabled = t.status === 'निष्क्रीय' || t.status === 'disabled';
       const statusText = isDisabled
         ? '<span style="color: #f87171; font-weight: 600; font-size: 13px;">निष्क्रीय (Inactive)</span>'
@@ -2048,10 +2132,10 @@ const PortalDashboard = {
   },
 
   renderPaymentVerificationQueue: function (bills) {
-    const $tbody = $('#payment_verification_queue_body');
-    if (!$tbody.length) return;
+    const $tbodies = $('#payment_verification_queue_body, #owner_verification_queue_body, #billing_page_verification_queue_body, #payments_workspace_verification_queue_body');
+    if (!$tbodies.length) return;
 
-    $tbody.empty();
+    $tbodies.empty();
     // Strictly show pending verification items only (never show paid, approved, or rejected)
     const queue = (bills || []).filter(b => {
       const s = (b.status || '').toLowerCase().trim();
@@ -2059,7 +2143,8 @@ const PortalDashboard = {
     });
 
     if (queue.length === 0) {
-      $tbody.html('<tr><td colspan="5" class="empty-state-notice"><i data-lucide="check-circle" style="width:16px;height:16px;display:inline-block;vertical-align:middle;color:#8cf0a2;"></i> हाल प्रमाणीकरणका लागि कुनै नयाँ भुक्तानी पेन्डिङ छैन।</td></tr>');
+      $tbodies.html('<tr><td colspan="5" class="empty-state-notice"><i data-lucide="check-circle" style="width:16px;height:16px;display:inline-block;vertical-align:middle;color:#8cf0a2;"></i> हाल प्रमाणीकरणका लागि कुनै नयाँ भुक्तानी पेन्डिङ छैन।</td></tr>');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
       return;
     }
 
@@ -2090,7 +2175,7 @@ const PortalDashboard = {
           </td>
         </tr>
       `;
-      $tbody.append(row);
+      $tbodies.append(row);
     });
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -2112,7 +2197,13 @@ const PortalDashboard = {
     // Auto populate rent when tenant selected
     $('#bill_tenant_select').off('change').on('change', function () {
       const selected = $(this).find(':selected');
-      const rent = selected.data('rent') || 15000;
+      const val = $(this).val();
+      if (!val) {
+        $('#bill_floor_rent').val(0);
+        PortalDashboard.recalculateBillModal();
+        return;
+      }
+      const rent = selected.data('rent') !== undefined ? Number(selected.data('rent')) : 0;
       const isDisabled = selected.data('disabled') === 'true' || selected.data('disabled') === true;
 
       if (isDisabled) {
@@ -2151,6 +2242,7 @@ const PortalDashboard = {
     const rules = this.currentHouseRules || [];
     $('#edit_rules_textarea').val(rules.join('\n'));
     $('#edit_rules_modal').removeClass('hide');
+    this.resetModalScroll('#edit_rules_modal');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   },
 
@@ -2183,7 +2275,8 @@ const PortalDashboard = {
 
   // 1. Open Inspect Receipt Modal (Admin & Rentee)
   openInspectModal: function (billId) {
-    const bill = this.currentBills.find(b => b.id === billId);
+    this.resetModalScroll('#inspect_proof_modal');
+    const bill = (this.currentBills || []).find(b => b.id === billId);
     if (!bill) return;
 
     this.selectedBillForInspection = bill;
@@ -2197,18 +2290,40 @@ const PortalDashboard = {
     const imageUrl = ApiService.getProofImageUrl(bill.proofImage);
     $('#inspect_proof_image').attr('src', imageUrl);
 
-    // Role-based button visibility (Issue 5)
+    // Role-based button visibility (Issue 5 & Issue 7: Show only 'Approved' if already verified)
     const session = (typeof SessionManager !== 'undefined' && typeof SessionManager.getActiveSession === 'function')
       ? SessionManager.getActiveSession()
       : null;
     const isRentee = (session && session.role === 'rentee') || this.currentRole === 'rentee';
 
+    const statusLower = (bill.status || '').toLowerCase().trim();
+    const isBillPaid = statusLower === 'paid' || statusLower === 'paid via qr' || statusLower === 'approved' || statusLower.includes('स्वीकृत');
+    const isBillRejected = statusLower === 'rejected' || statusLower.includes('अस्वीकृत');
+
     if (isRentee) {
-      $('#inspect_reject_btn, #inspect_approve_btn').addClass('hide');
+      $('#inspect_reject_btn, #inspect_approve_btn, #inspect_verified_status_btn').addClass('hide');
       $('#inspect_rentee_status_block').removeClass('hide');
     } else {
-      $('#inspect_reject_btn, #inspect_approve_btn').removeClass('hide');
       $('#inspect_rentee_status_block').addClass('hide');
+      if (isBillPaid) {
+        // Already verified: show ONLY single disabled 'Approved' button
+        $('#inspect_reject_btn, #inspect_approve_btn').addClass('hide');
+        $('#inspect_verified_status_btn')
+          .removeClass('hide')
+          .html('<i data-lucide="check-check"></i> स्वीकृत (Approved)')
+          .prop('disabled', true);
+      } else if (isBillRejected) {
+        // Already rejected: show ONLY single disabled 'Rejected' button
+        $('#inspect_reject_btn, #inspect_approve_btn').addClass('hide');
+        $('#inspect_verified_status_btn')
+          .removeClass('hide')
+          .html('<i data-lucide="x-circle"></i> अस्वीकृत (Rejected)')
+          .prop('disabled', true);
+      } else {
+        // Pending verification: show both active action buttons
+        $('#inspect_verified_status_btn').addClass('hide');
+        $('#inspect_reject_btn, #inspect_approve_btn').removeClass('hide').prop('disabled', false);
+      }
     }
 
     $('#inspect_proof_modal').removeClass('hide');
@@ -2233,16 +2348,18 @@ const PortalDashboard = {
 
   // Verify Payment Direct API call (Issue 7: Real-time UI Removal)
   directVerifyPayment: async function (billId, isApproved) {
-    // 1. Optimistically remove row from verification queue table immediately
-    $(`#payment_verification_queue_body tr`).filter(function () {
+    // 1. Optimistically remove row from all verification queue table bodies immediately
+    const $queueSelectors = $('#payment_verification_queue_body, #owner_verification_queue_body, #billing_page_verification_queue_body, #payments_workspace_verification_queue_body');
+    $queueSelectors.find('tr').filter(function () {
       return $(this).text().includes(billId);
     }).fadeOut(200, function () {
       $(this).remove();
-      const remainingRows = $('#payment_verification_queue_body tr').length;
-      if (remainingRows === 0) {
-        $('#payment_verification_queue_body').html('<tr><td colspan="5" class="empty-state-notice"><i data-lucide="check-circle" style="width:16px;height:16px;display:inline-block;vertical-align:middle;color:#8cf0a2;"></i> हाल प्रमाणीकरणका लागि कुनै नयाँ भुक्तानी पेन्डिङ छैन।</td></tr>');
-        if (typeof lucide !== 'undefined') lucide.createIcons();
-      }
+      $queueSelectors.each(function () {
+        if ($(this).find('tr').length === 0) {
+          $(this).html('<tr><td colspan="5" class="empty-state-notice"><i data-lucide="check-circle" style="width:16px;height:16px;display:inline-block;vertical-align:middle;color:#8cf0a2;"></i> हाल प्रमाणीकरणका लागि कुनै नयाँ भुक्तानी पेन्डिङ छैन।</td></tr>');
+        }
+      });
+      if (typeof lucide !== 'undefined') lucide.createIcons();
     });
 
     // 2. Decrement pending verification queue badge in real-time
@@ -2256,6 +2373,7 @@ const PortalDashboard = {
     if (b) {
       b.status = isApproved ? 'paid via QR' : 'rejected';
       this.renderOwnerBillingTable(this.currentBills);
+      this.renderOwnerOverviewBills(this.currentBills);
     }
 
     try {
@@ -2274,6 +2392,7 @@ const PortalDashboard = {
 
   // 2. Open Submit Payment Proof Modal (Rentee)
   openPaymentModal: function (billId) {
+    this.resetModalScroll('#submit_proof_modal');
     const bill = this.currentBills.find(b => b.id === billId) || this.currentBills[0];
     if (!bill) return;
 
@@ -2479,10 +2598,12 @@ const PortalDashboard = {
     $('#tenant_submit_btn_text').text('डेरावाला दर्ता गर्नुहोस्');
 
     $('#create_tenant_modal').removeClass('hide');
+    this.resetModalScroll('#create_tenant_modal');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   },
 
   openEditTenantModal: async function (username) {
+    this.resetModalScroll('#create_tenant_modal');
     const u = String(username || '').trim().toLowerCase();
     let tenant = (this.currentTenants || []).find(t => String(t.username).trim().toLowerCase() === u);
 
@@ -2518,8 +2639,16 @@ const PortalDashboard = {
     $('#tenant_status_block').removeClass('hide');
     $('#tenant_input_status').val(tenant.status || 'सक्रिय');
 
-    // Floors checkboxes
-    const assignedFloors = Array.isArray(tenant.floor) ? tenant.floor : (tenant.floor ? [tenant.floor] : ['1st Floor']);
+    // Check locally preserved floors for this tenant as well
+    let preservedFloors = null;
+    try {
+      const storedJson = localStorage.getItem('jabegu_tenant_floors_' + u);
+      if (storedJson) preservedFloors = JSON.parse(storedJson);
+    } catch (_) {}
+
+    const assignedFloors = (preservedFloors && Array.isArray(preservedFloors) && preservedFloors.length > 0)
+      ? preservedFloors
+      : (Array.isArray(tenant.floor) ? tenant.floor : (tenant.floor ? [tenant.floor] : ['1st Floor']));
     $('input[name="tenant_floors"]').prop('checked', false);
     assignedFloors.forEach(fl => {
       $(`input[name="tenant_floors"][value="${fl}"]`).prop('checked', true);
@@ -2638,6 +2767,7 @@ const PortalDashboard = {
 
       // Sync localStorage cache
       try {
+        localStorage.setItem('jabegu_tenant_floors_' + username, JSON.stringify(selectedFloors));
         let allTenants = JSON.parse(localStorage.getItem('jabegu_all_tenants') || '[]');
         allTenants = allTenants.filter(t => t.username !== username);
         allTenants.push(payload);
@@ -2660,10 +2790,11 @@ const PortalDashboard = {
 
   // 4. Generate Monthly Bill Modal & Action
   openGenerateBillModal: function () {
+    this.resetModalScroll('#generate_bill_modal');
     $('#generate_bill_form')[0].reset();
     $('#multi_meter_fields_wrap').removeAttr('data-loaded-for').empty();
     $('#bill_rate_per_unit').val(12);
-    $('#bill_floor_rent').val(15000);
+    $('#bill_floor_rent').val(0);
     this.recalculateBillModal();
     $('#generate_bill_modal').removeClass('hide');
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -2696,10 +2827,13 @@ const PortalDashboard = {
     const isMulti = floors.length > 1;
 
     const tenantRate = (tenant && tenant.electricityRatePerUnit) || (tenant && tenant.rates && tenant.rates.electricityRatePerUnit) || 12;
-    const tenantRent = (tenant && tenant.floorRent !== undefined) ? tenant.floorRent : 15000;
+    const tenantRent = (tenant && tenant.floorRent !== undefined) ? Number(tenant.floorRent) : 0;
 
     const rate = Number($('#bill_rate_per_unit').val()) || tenantRate;
-    const floorRent = Number($('#bill_floor_rent').val()) || tenantRent;
+    const rentInputVal = $('#bill_floor_rent').val();
+    const floorRent = (rentInputVal !== '' && rentInputVal !== null && !isNaN(Number(rentInputVal)))
+      ? Number(rentInputVal)
+      : tenantRent;
 
     // Find previous bills for this tenant sorted chronologically descending
     const tenantBills = (this.currentBills || [])
@@ -2822,7 +2956,7 @@ const PortalDashboard = {
   submitGenerateBillAction: async function () {
     const tenantUsername = $('#bill_tenant_select').val();
     const ratePerUnit = Number($('#bill_rate_per_unit').val()) || 12;
-    const floorRent = Number($('#bill_floor_rent').val()) || 15000;
+    const floorRent = Number($('#bill_floor_rent').val()) || 0;
 
     if (!tenantUsername) {
       alert('कृपया डेरावाला छनौट गर्नुहोस्।');
@@ -2890,6 +3024,7 @@ const PortalDashboard = {
     );
 
     $('#bill_breakdown_modal').removeClass('hide');
+    this.resetModalScroll('#bill_breakdown_modal');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   },
 
@@ -2898,6 +3033,7 @@ const PortalDashboard = {
     $('#modal_change_password_form')[0].reset();
     $('#modal_change_password_msg').text('');
     $('#change_password_modal').removeClass('hide');
+    this.resetModalScroll('#change_password_modal');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   },
 
@@ -2911,6 +3047,7 @@ const PortalDashboard = {
     $('#admin_pwd_step_changed').addClass('hide');
     $('#btn_confirm_change_pwd_execute').prop('disabled', false).html('<i data-lucide="check"></i> पुष्टि गरि परिवर्तन गर्नुहोस् (Confirm & Change)');
     $('#admin_password_confirm_dialog_modal').removeClass('hide');
+    this.resetModalScroll('#admin_password_confirm_dialog_modal');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   },
 
@@ -3005,6 +3142,7 @@ const PortalDashboard = {
     $('#reset_modal_confirm_password').val('');
     $('#reset_modal_msg').text('').removeAttr('style');
     $('#reset_tenant_password_modal').removeClass('hide');
+    this.resetModalScroll('#reset_tenant_password_modal');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   },
 

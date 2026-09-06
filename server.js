@@ -19,13 +19,31 @@ const app = express();
 const PORT = 3000;
 const REMOTE_API_BASE = 'https://api.ningsangjabegu.com.np/api/jabegu-rent-portal';
 const STORE_PATH = path.join(__dirname, 'data', 'store.json');
+const UPLOADS_DIR = path.join(__dirname, 'data', 'uploads', 'payments');
+
+const DEFAULT_HOUSE_RULES = [
+  'हरेक महिनाको १० गतेभित्र घरभाडा तथा बिजुली महसुल अनिवार्य भुक्तानी गर्नुपर्नेछ।',
+  'राति १०:०० बजेपछि ठूलो आवाजमा संगीत बजाउन वा अनावश्यक होहल्ला गर्न निषेध गरिएको छ।',
+  'फोहोरमैला तोकिएको ठाउँमा वर्गीकरण गरी व्यवस्थापन गर्नुपर्नेछ।',
+  'घर, कोठा तथा सिँढी सफा राख्न र साझा सम्पत्तिको संरक्षण गर्नुपर्नेछ।',
+  'मुख्य प्रवेशद्वार (Main Gate) राति १०:३० बजे बन्द गरिने हुँदा समयमै आवतजावत मिलाउनुहोला।',
+  'कुनै मर्मत सम्भार वा समस्या परेमा पोर्टल मार्फत तुरुन्तै अनुरोध दर्ता गर्नुहोस्।'
+];
+
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
 
 // Helper to safely load and save persistent local store
 function loadStore() {
   try {
     if (fs.existsSync(STORE_PATH)) {
       const data = fs.readFileSync(STORE_PATH, 'utf-8');
-      return JSON.parse(data);
+      const parsed = JSON.parse(data);
+      if (!parsed.houseRules || !Array.isArray(parsed.houseRules) || parsed.houseRules.length === 0) {
+        parsed.houseRules = DEFAULT_HOUSE_RULES;
+      }
+      return parsed;
     }
   } catch (err) {
     console.error('Error reading store.json:', err);
@@ -36,7 +54,8 @@ function loadStore() {
     maintenanceRequests: [],
     notices: [],
     profileRequests: [],
-    bills: []
+    bills: [],
+    houseRules: DEFAULT_HOUSE_RULES
   };
 }
 
@@ -55,6 +74,34 @@ function saveStore(store) {
 // Increase payload limit for base64 payment proof images
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
+
+// Security Headers Middleware (Lighthouse Best Practices, OWASP & Clickjacking Mitigation)
+app.use((req, res, next) => {
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.ningsangjabegu.com.np; frame-ancestors 'self' https://*.run.app https://*.google.com https://*.aistudio.google.com; object-src 'none'; base-uri 'self';"
+  );
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
+// Explicit plain-text routes for robots.txt and llms.txt (SEO & Lighthouse)
+app.get('/robots.txt', (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.sendFile(path.join(__dirname, 'robots.txt'));
+});
+
+app.get('/llms.txt', (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.sendFile(path.join(__dirname, 'llms.txt'));
+});
 
 // 1. Authentication Route (/auth/login)
 app.post('/api/jabegu-rent-portal/auth/login', async (req, res) => {
@@ -232,6 +279,123 @@ app.post('/api/jabegu-rent-portal/admin/toggle-tenant-status', async (req, res) 
   });
 });
 
+// 5.5. Admin: Create / Register New Tenant
+app.post(['/api/jabegu-rent-portal/admin/create-tenant', '/api/jabegu-rent-portal/admin/register-tenant'], async (req, res) => {
+  const {
+    username,
+    fullName,
+    phone,
+    floor,
+    floorRent,
+    usesSharedWifi,
+    wifiDeviceCount,
+    status,
+    password,
+    meters,
+    meterReadings,
+    currentMeterReading,
+    meterBreakdownText,
+    electricityRatePerUnit
+  } = req.body || {};
+
+  if (!username || !fullName) {
+    return res.status(400).json({ error: 'प्रयोगकर्ता नाम र पूरा नाम अनिवार्य छन्।' });
+  }
+
+  const u = String(username).trim().toLowerCase();
+  const store = loadStore();
+  store.tenants = store.tenants || {};
+
+  const selectedFloors = Array.isArray(floor) ? floor : (floor ? [floor] : ['1st Floor']);
+  const rentVal = (floorRent !== undefined && !isNaN(Number(floorRent))) ? Number(floorRent) : 15000;
+  const rateVal = Number(electricityRatePerUnit) || 12;
+
+  let meterUnits = [];
+  if (Array.isArray(meters) && meters.length > 0) {
+    meterUnits = meters.map(m => Number(m.reading) || 0);
+  } else if (Array.isArray(meterReadings) && meterReadings.length > 0) {
+    meterUnits = meterReadings.map(m => (typeof m === 'object' ? Number(m.reading) || 0 : Number(m) || 0));
+  } else if (currentMeterReading !== undefined && currentMeterReading !== null && currentMeterReading !== '') {
+    meterUnits = [Number(currentMeterReading) || 0];
+  } else {
+    meterUnits = selectedFloors.map(() => 0);
+  }
+
+  store.tenants[u] = {
+    id: `tenant_${Date.now()}`,
+    username: u,
+    fullName: fullName.trim(),
+    full_name: fullName.trim(),
+    phone: phone ? phone.trim() : '',
+    floor: selectedFloors,
+    floorRent: rentVal,
+    usesSharedWifi: Boolean(usesSharedWifi),
+    wifiDeviceCount: Number(wifiDeviceCount) || 0,
+    status: status || 'सक्रिय',
+    password: password ? String(password).trim() : '123',
+    meterReadings: meters || meterReadings || [],
+    currentMeterReading: Number(currentMeterReading) || meterUnits.reduce((a, b) => a + b, 0),
+    meterBreakdownText: meterBreakdownText || '',
+    role: 'rentee',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  saveStore(store);
+
+  // Persist to GitHub rates.json
+  try {
+    const ratesData = await getRatesDb();
+    ratesData[u] = {
+      electricityRatePerUnit: rateVal,
+      updatedAt: new Date().toISOString(),
+      MeterReading: {
+        first: meterUnits,
+        previous: meterUnits,
+        current: []
+      }
+    };
+    await saveRatesDb(ratesData, `Initialize rates and meter readings for ${u}`);
+  } catch (err) {
+    console.warn('Error saving rates.json to GitHub on create tenant:', err.message);
+  }
+
+  // Persist to GitHub tenants.json
+  try {
+    const tenantsList = await getTenantsDb();
+    let tMatch = tenantsList.find(t => String(t.username).trim().toLowerCase() === u);
+    if (!tMatch) {
+      tMatch = {
+        id: `tenant_${Date.now()}`,
+        username: u,
+        role: 'rentee',
+        createdAt: new Date().toISOString()
+      };
+      tenantsList.push(tMatch);
+    }
+    tMatch.full_name = fullName.trim();
+    tMatch.fullName = fullName.trim();
+    tMatch.phone = phone ? phone.trim() : '';
+    tMatch.floor = selectedFloors;
+    tMatch.floorRent = rentVal;
+    tMatch.usesSharedWifi = Boolean(usesSharedWifi);
+    tMatch.wifiDeviceCount = Number(wifiDeviceCount) || 0;
+    tMatch.status = status || 'सक्रिय';
+    tMatch.updatedAt = new Date().toISOString();
+    await saveTenantsDb(tenantsList, `Create tenant ${u}`);
+  } catch (err) {
+    console.warn('Error saving tenants.json to GitHub on create tenant:', err.message);
+  }
+
+  // Forward to remote in background without blocking
+  axios.post(`${REMOTE_API_BASE}/admin/create-tenant`, req.body, { timeout: 4000 }).catch(() => {});
+
+  return res.json({
+    success: true,
+    message: `नयाँ डेरावाला @${u} सफलतापूर्वक दर्ता गरियो!`,
+    tenant: store.tenants[u]
+  });
+});
+
 // 6. Fetch Tenants (Merged live GitHub repo + remote API + store.json)
 app.get('/api/jabegu-rent-portal/admin/tenants', async (req, res) => {
   const store = loadStore();
@@ -307,7 +471,9 @@ app.get('/api/jabegu-rent-portal/admin/tenants', async (req, res) => {
       }
     }
 
-    const floors = Array.isArray(t.floor) ? t.floor : (t.floor ? [t.floor] : (local.floor || ['1st Floor']));
+    const floors = (local.floor && local.floor.length > 0)
+      ? local.floor
+      : (Array.isArray(t.floor) && t.floor.length > 0 ? t.floor : (t.floor ? [t.floor] : ['1st Floor']));
     const meterReadings = activeReadings.map((val, idx) => ({
       id: `m${idx + 1}`,
       reading: val,
@@ -538,7 +704,9 @@ app.get('/api/jabegu-rent-portal/rentee/profile/:username', async (req, res) => 
     }
   }
 
-  const floors = Array.isArray(tenant.floor) ? tenant.floor : (tenant.floor ? [tenant.floor] : (local.floor || ['1st Floor']));
+  const floors = (local.floor && local.floor.length > 0)
+    ? local.floor
+    : (Array.isArray(tenant.floor) && tenant.floor.length > 0 ? tenant.floor : (tenant.floor ? [tenant.floor] : ['1st Floor']));
   const meterReadings = activeReadings.map((val, idx) => ({
     id: `m${idx + 1}`,
     reading: val,
@@ -713,6 +881,26 @@ app.post('/api/jabegu-rent-portal/admin/delete-notice', (req, res) => {
   store.notices = (store.notices || []).filter(n => n.id !== idToDelete);
   saveStore(store);
   return res.json({ success: true, message: 'Notice deleted successfully' });
+});
+
+// 8.5. House Rules System
+app.get(['/api/jabegu-rent-portal/admin/house-rules', '/api/jabegu-rent-portal/rentee/house-rules', '/admin/house-rules', '/rentee/house-rules'], (req, res) => {
+  const store = loadStore();
+  const rules = (store.houseRules && Array.isArray(store.houseRules) && store.houseRules.length > 0)
+    ? store.houseRules
+    : DEFAULT_HOUSE_RULES;
+  return res.json({ success: true, rules });
+});
+
+app.post(['/api/jabegu-rent-portal/admin/update-house-rules', '/admin/update-house-rules'], (req, res) => {
+  const { rules } = req.body || {};
+  if (!Array.isArray(rules)) {
+    return res.status(400).json({ error: 'नियमहरूको सूची अमान्य छ (Invalid rules list)' });
+  }
+  const store = loadStore();
+  store.houseRules = rules;
+  saveStore(store);
+  return res.json({ success: true, message: 'नियमहरू सफलतापूर्वक अद्यावधिक गरियो', rules });
 });
 
 // 7. Bills & Payment Lifecycle Management
@@ -897,12 +1085,30 @@ app.post('/api/jabegu-rent-portal/rentee/submit-proof', async (req, res) => {
     return res.status(400).json({ error: 'Bill ID is required.' });
   }
 
+  let savedProofPath = null;
+  if (base64Image && typeof base64Image === 'string') {
+    try {
+      const matches = base64Image.match(/^data:([^;]+);base64,(.+)$/);
+      if (matches) {
+        const buffer = Buffer.from(matches[2], 'base64');
+        const filename = `${billId}.png`;
+        const filePath = path.join(UPLOADS_DIR, filename);
+        fs.writeFileSync(filePath, buffer);
+        savedProofPath = `data/uploads/payments/${filename}`;
+      }
+    } catch (fsErr) {
+      console.warn('Could not save proof image to disk:', fsErr.message);
+    }
+  }
+
+  const proofVal = savedProofPath || base64Image || null;
+
   const store = loadStore();
   store.bills = store.bills || [];
   const bill = store.bills.find(b => b.id === billId);
   if (bill) {
     bill.status = 'pending_verification';
-    bill.proofImage = base64Image || bill.proofImage;
+    bill.proofImage = proofVal;
     bill.submittedAt = new Date().toISOString();
     saveStore(store);
   }
@@ -913,7 +1119,7 @@ app.post('/api/jabegu-rent-portal/rentee/submit-proof', async (req, res) => {
     const match = transactions.find(b => b.id === billId);
     if (match) {
       match.status = 'pending_verification';
-      match.proofImage = base64Image || match.proofImage;
+      match.proofImage = proofVal;
       match.submittedAt = new Date().toISOString();
       await saveTransactionsDb(transactions, `Submit proof for bill ${billId}`);
     }
@@ -926,7 +1132,8 @@ app.post('/api/jabegu-rent-portal/rentee/submit-proof', async (req, res) => {
 
   return res.json({
     success: true,
-    message: 'भुक्तानी प्रमाण दर्ता भयो'
+    message: 'भुक्तानी प्रमाण दर्ता भयो',
+    proofImage: proofVal
   });
 });
 
@@ -982,6 +1189,10 @@ app.get('/api/jabegu-rent-portal/admin/dashboard-overview', async (req, res) => 
     getTenantsDb().catch(() => [])
   ]);
 
+  if ((!transactions || transactions.length === 0) && store.bills && store.bills.length > 0) {
+    transactions = store.bills;
+  }
+
   let allInvoices = (transactions || []).sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
   // Strictly pending verification queue
@@ -1024,6 +1235,55 @@ app.get('/api/jabegu-rent-portal/admin/dashboard-overview', async (req, res) => 
   });
 });
 
+// F. Rentee / Admin: Serve Payment Proof Images
+app.get(['/api/jabegu-rent-portal/rentee/payment-proof/:filename', '/rentee/payment-proof/:filename'], async (req, res) => {
+  const rawFilename = req.params.filename || '';
+  const cleanName = path.basename(rawFilename);
+  const billIdMatch = cleanName.replace(/\.[^.]+$/, '');
+  const localFilePath = path.join(UPLOADS_DIR, cleanName);
+  const altFilePath = path.join(UPLOADS_DIR, `${billIdMatch}.png`);
+
+  if (fs.existsSync(localFilePath)) {
+    return res.sendFile(localFilePath);
+  }
+  if (fs.existsSync(altFilePath)) {
+    return res.sendFile(altFilePath);
+  }
+
+  // Check in store.bills or GitHub transactions for base64 or proofImage
+  const store = loadStore();
+  const allBills = (store.bills || []);
+  const matchedBill = allBills.find(b => b.id === billIdMatch || (b.proofImage && b.proofImage.includes(cleanName)));
+  if (matchedBill && matchedBill.proofImage && matchedBill.proofImage.startsWith('data:')) {
+    const matches = matchedBill.proofImage.match(/^data:([^;]+);base64,(.+)$/);
+    if (matches) {
+      const mime = matches[1];
+      const buffer = Buffer.from(matches[2], 'base64');
+      res.setHeader('Content-Type', mime);
+      return res.send(buffer);
+    }
+  }
+
+  // Fallback to remote API
+  try {
+    const targetUrl = `${REMOTE_API_BASE}/rentee/payment-proof/${encodeURIComponent(cleanName)}`;
+    const remoteRes = await axios.get(targetUrl, { responseType: 'arraybuffer', timeout: 5000 });
+    if (remoteRes.status === 200) {
+      if (remoteRes.headers['content-type']) {
+        res.setHeader('Content-Type', remoteRes.headers['content-type']);
+      }
+      return res.send(remoteRes.data);
+    }
+  } catch (_) {}
+
+  // Safe fallback to logo image so <img> tags never render broken placeholders
+  const logoPath = path.join(__dirname, 'img', 'logo.png');
+  if (fs.existsSync(logoPath)) {
+    return res.sendFile(logoPath);
+  }
+  return res.status(404).send('Image not found');
+});
+
 // Forward all other /api/jabegu-rent-portal requests to remote gateway
 app.use('/api/jabegu-rent-portal', async (req, res) => {
   const targetUrl = `${REMOTE_API_BASE}${req.url}`;
@@ -1050,6 +1310,12 @@ app.use('/api/jabegu-rent-portal', async (req, res) => {
 
     const remoteRes = await axios(config);
 
+    // If remote gateway returns 401 on an unhandled fallback but client sent Authorization,
+    // do not forward 401 so we avoid wiping the active client session unexpectedly
+    if (remoteRes.status === 401 && (req.headers['authorization'] || req.headers['Authorization'])) {
+      return res.status(404).json({ error: 'Endpoint not recognized on remote gateway', success: false });
+    }
+
     if (remoteRes.headers['content-type']) {
       res.setHeader('Content-Type', remoteRes.headers['content-type']);
     }
@@ -1062,8 +1328,19 @@ app.use('/api/jabegu-rent-portal', async (req, res) => {
   }
 });
 
-// Serve static assets
-app.use(express.static(__dirname));
+// Serve static assets with caching headers (Lighthouse Best Practices)
+app.use(express.static(__dirname, {
+  maxAge: '1d',
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    } else if (filePath.match(/\.(webp|png|gif|svg|jpg|jpeg|woff2|woff|ttf)$/)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    } else if (filePath.match(/\.(js|css)$/)) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+  }
+}));
 
 // Fallback to index.html
 app.get('/', (req, res) => {

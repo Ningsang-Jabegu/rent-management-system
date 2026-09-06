@@ -1,1 +1,40 @@
-[]
+[
+  {
+    "id": "BILL-1788524846514",
+    "tenantUsername": "fanso",
+    "tenantFullName": "Fanso Seling",
+    "floors": [
+      "1st Floor",
+      "3rd Floor"
+    ],
+    "isMultiFlat": true,
+    "meterBreakdown": [
+      {
+        "id": "m1",
+        "floor": "1st Floor",
+        "prev": 30,
+        "curr": 45,
+        "units": 15
+      },
+      {
+        "id": "m2",
+        "floor": "3rd Floor",
+        "prev": 16,
+        "curr": 32,
+        "units": 16
+      }
+    ],
+    "previousMeterReading": "30 (m1), 16 (m2)",
+    "currentMeterReading": "45 (m1), 32 (m2)",
+    "unitsConsumed": 31,
+    "ratePerUnit": 12,
+    "electricityAmount": 372,
+    "floorRent": 20000,
+    "totalAmount": 20372,
+    "status": "rejected",
+    "proofImage": "data/uploads/payments/fanso-1788525136170.jpg",
+    "createdAt": "2026-09-04T12:27:26.514Z",
+    "submittedAt": "2026-09-04T12:32:13.548Z",
+    "verifiedAt": "2026-09-06T12:32:47.166Z"
+  }
+]

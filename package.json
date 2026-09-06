@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node server.js",
-    "build": "echo 'Build complete'",
+    "build": "node scripts/build.js",
     "lint": "node -c server.js",
     "start": "node server.js"
   },

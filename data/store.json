@@ -3,17 +3,18 @@
   "tenants": {
     "aanayas": {
       "username": "aanayas",
-      "fullName": "Aanayas",
-      "phone": "९८०६०६०६६३",
+      "fullName": "Aanayas Jabegu",
+      "phone": "9841234567",
       "password": "123",
       "status": "सक्रिय",
       "floor": [
-        "1st Floor"
+        "1st Floor",
+        "2nd Floor"
       ],
-      "floorRent": 15000,
+      "floorRent": 16000,
       "usesSharedWifi": false,
       "wifiDeviceCount": 0,
-      "full_name": "Aanayas",
+      "full_name": "Aanayas Jabegu",
       "meterReadings": [
         {
           "id": "m1",
@@ -94,5 +95,55 @@
     }
   ],
   "profileRequests": [],
-  "bills": []
+  "bills": [
+    {
+      "id": "BILL-2083-01",
+      "tenantUsername": "aanayas",
+      "billDate": "२०८३ बैशाख ३०",
+      "floors": [
+        "1st Floor",
+        "2nd Floor"
+      ],
+      "ratePerUnit": 12,
+      "floorRent": 16000,
+      "previousReading": 0,
+      "currentMeterReading": 46,
+      "unitsConsumed": 46,
+      "electricityAmount": 552,
+      "totalAmount": 16552,
+      "status": "pending_verification",
+      "proofImage": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNjAwIiB2aWV3Qm94PSIwIDAgNDAwIDYwMCI+PHJlY3Qgd2lkdGg9IjQwMCIgaGVpZ2h0PSI2MDAiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSIyMCIgeT0iMjAiIHdpZHRoPSIzNjAiIGhlaWdodD0iNTYwIiByeD0iMTYiIGZpbGw9IiMxZTI5M2IiIHN0cm9rZT0iIzMzNDE1NSIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMjAwIiBjeT0iOTAiIHI9IjM2IiBmaWxsPSIjMTBiOTgxIi8+PHBhdGggZD0iTTE4NSA5MGwxMCAxMCAyMC0yMCIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjx0ZXh0IHg9IjIwMCIgeT0iMTYwIiBmaWxsPSIjZmZmZmZmIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyMCIgZm9udC13ZWlnaHQ9ImJvbGQiIHRleHQtYW5jaG9yPSJtaWRkbGUiPlBheW1lbnQgU3VjY2Vzc2Z1bDwvdGV4dD48dGV4dCB4PSIyMDAiIHk9IjE5MCIgZmlsbD0iIzk0YTNiOCIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkZvbmVwYXkgLyBlU2V3YSBUcmFuc2ZlcjwvdGV4dD48bGluZSB4MT0iNDAiIHkxPSIyMjAiIHgyPSIzNjAiIHkyPSIyMjAiIHN0cm9rZT0iIzMzNDE1NSIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iNTAiIHk9IjI2MCIgZmlsbD0iIzk0YTNiOCIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiPlBhaWQgVG86PC90ZXh0Pjx0ZXh0IHg9IjM1MCIgeT0iMjYwIiBmaWxsPSIjZmZmZmZmIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9ImJvbGQiIHRleHQtYW5jaG9yPSJlbmQiPkphYmVndSBOaXdhczwvdGV4dD48dGV4dCB4PSI1MCIgeT0iMzAwIiBmaWxsPSIjOTRhM2I4IiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCI+VGVuYW50OjwvdGV4dD48dGV4dCB4PSIzNTAiIHk9IjMwMCIgZmlsbD0iI2ZmZmZmZiIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSJib2xkIiB0ZXh0LWFuY2hvcj0iZW5kIj5BYW5heWFzIEphYmVndTwvdGV4dD48dGV4dCB4PSI1MCIgeT0iMzQwIiBmaWxsPSIjOTRhM2I4IiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCI+QmlsbCBJRDo8L3RleHQ+PHRleHQgeD0iMzUwIiB5PSIzNDAiIGZpbGw9IiMzOGJkZjgiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iYm9sZCIgdGV4dC1hbmNob3I9ImVuZCI+QklMTC0yMDgzLTAxPC90ZXh0Pjx0ZXh0IHg9IjUwIiB5PSIzODAiIGZpbGw9IiM5NGEzYjgiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE0Ij5BbW91bnQ6PC90ZXh0Pjx0ZXh0IHg9IjM1MCIgeT0iMzgwIiBmaWxsPSIjMTBiOTgxIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyMCIgZm9udC13ZWlnaHQ9ImJvbGQiIHRleHQtYW5jaG9yPSJlbmQiPk5QUiAxNiw1NTI8L3RleHQ+PGxpbmUgeDE9IjQwIiB5MT0iNDEwIiB4Mj0iMzYwIiB5Mj0iNDEwIiBzdHJva2U9IiMzMzQxNTUiIHN0cm9rZS13aWR0aD0iMSIvPjx0ZXh0IHg9IjIwMCIgeT0iNDUwIiBmaWxsPSIjOTRhM2I4IiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+VFhOIElEOiBGUC05ODQxMjMtODgyMTkwPC90ZXh0Pjx0ZXh0IHg9IjIwMCIgeT0iNDc1IiBmaWxsPSIjNjQ3NDhiIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9Im1pZGRsZSI+VmVyaWZpY2F0aW9uIFBlbmRpbmcgYnkgTGFuZGxvcmQ8L3RleHQ+PC9zdmc+",
+      "submittedAt": "2026-05-01T10:30:00.000Z",
+      "createdAt": "2026-04-28T09:00:00.000Z"
+    },
+    {
+      "id": "BILL-2083-02",
+      "tenantUsername": "fanso",
+      "billDate": "२०८३ बैशाख २९",
+      "floors": [
+        "1st Floor",
+        "3rd Floor"
+      ],
+      "ratePerUnit": 12,
+      "floorRent": 20000,
+      "previousReading": 0,
+      "currentMeterReading": 77,
+      "unitsConsumed": 77,
+      "electricityAmount": 924,
+      "totalAmount": 20924,
+      "status": "paid via QR",
+      "proofImage": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNjAwIiB2aWV3Qm94PSIwIDAgNDAwIDYwMCI+PHJlY3Qgd2lkdGg9IjQwMCIgaGVpZ2h0PSI2MDAiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSIyMCIgeT0iMjAiIHdpZHRoPSIzNjAiIGhlaWdodD0iNTYwIiByeD0iMTYiIGZpbGw9IiMxZTI5M2IiIHN0cm9rZT0iIzMzNDE1NSIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMjAwIiBjeT0iOTAiIHI9IjM2IiBmaWxsPSIjMTBiOTgxIi8+PHBhdGggZD0iTTE4NSA5MGwxMCAxMCAyMC0yMCIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjx0ZXh0IHg9IjIwMCIgeT0iMTYwIiBmaWxsPSIjZmZmZmZmIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyMCIgZm9udC13ZWlnaHQ9ImJvbGQiIHRleHQtYW5jaG9yPSJtaWRkbGUiPlBheW1lbnQgU3VjY2Vzc2Z1bDwvdGV4dD48dGV4dCB4PSIyMDAiIHk9IjE5MCIgZmlsbD0iIzk0YTNiOCIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkZvbmVwYXkgLyBlU2V3YSBUcmFuc2ZlcjwvdGV4dD48bGluZSB4MT0iNDAiIHkxPSIyMjAiIHgyPSIzNjAiIHkyPSIyMjAiIHN0cm9rZT0iIzMzNDE1NSIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iNTAiIHk9IjI2MCIgZmlsbD0iIzk0YTNiOCIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiPlBhaWQgVG86PC90ZXh0Pjx0ZXh0IHg9IjM1MCIgeT0iMjYwIiBmaWxsPSIjZmZmZmZmIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZm9udC13ZWlnaHQ9ImJvbGQiIHRleHQtYW5jaG9yPSJlbmQiPkphYmVndSBOaXdhczwvdGV4dD48dGV4dCB4PSI1MCIgeT0iMzAwIiBmaWxsPSIjOTRhM2I4IiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCI+VGVuYW50OjwvdGV4dD48dGV4dCB4PSIzNTAiIHk9IjMwMCIgZmlsbD0iI2ZmZmZmZiIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSJib2xkIiB0ZXh0LWFuY2hvcj0iZW5kIj5BYW5heWFzIEphYmVndTwvdGV4dD48dGV4dCB4PSI1MCIgeT0iMzQwIiBmaWxsPSIjOTRhM2I4IiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCI+QmlsbCBJRDo8L3RleHQ+PHRleHQgeD0iMzUwIiB5PSIzNDAiIGZpbGw9IiMzOGJkZjgiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE0IiBmb250LXdlaWdodD0iYm9sZCIgdGV4dC1hbmNob3I9ImVuZCI+QklMTC0yMDgzLTAxPC90ZXh0Pjx0ZXh0IHg9IjUwIiB5PSIzODAiIGZpbGw9IiM5NGEzYjgiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE0Ij5BbW91bnQ6PC90ZXh0Pjx0ZXh0IHg9IjM1MCIgeT0iMzgwIiBmaWxsPSIjMTBiOTgxIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyMCIgZm9udC13ZWlnaHQ9ImJvbGQiIHRleHQtYW5jaG9yPSJlbmQiPk5QUiAxNiw1NTI8L3RleHQ+PGxpbmUgeDE9IjQwIiB5MT0iNDEwIiB4Mj0iMzYwIiB5Mj0iNDEwIiBzdHJva2U9IiMzMzQxNTUiIHN0cm9rZS13aWR0aD0iMSIvPjx0ZXh0IHg9IjIwMCIgeT0iNDUwIiBmaWxsPSIjOTRhM2I4IiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+VFhOIElEOiBGUC05ODQxMjMtODgyMTkwPC90ZXh0Pjx0ZXh0IHg9IjIwMCIgeT0iNDc1IiBmaWxsPSIjNjQ3NDhiIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMSIgdGV4dC1hbmNob3I9Im1pZGRsZSI+VmVyaWZpY2F0aW9uIFBlbmRpbmcgYnkgTGFuZGxvcmQ8L3RleHQ+PC9zdmc+",
+      "submittedAt": "2026-04-30T14:15:00.000Z",
+      "verifiedAt": "2026-05-01T08:00:00.000Z",
+      "createdAt": "2026-04-27T11:00:00.000Z"
+    }
+  ],
+  "houseRules": [
+    "हरेक महिनाको १० गतेभित्र घरभाडा तथा बिजुली महसुल अनिवार्य भुक्तानी गर्नुपर्नेछ।",
+    "राति १०:०० बजेपछि ठूलो आवाजमा संगीत बजाउन वा अनावश्यक होहल्ला गर्न निषेध गरिएको छ।",
+    "फोहोरमैला तोकिएको ठाउँमा वर्गीकरण गरी व्यवस्थापन गर्नुपर्नेछ।",
+    "घर, कोठा तथा सिँढी सफा राख्न र साझा सम्पत्तिको संरक्षण गर्नुपर्नेछ।",
+    "मुख्य प्रवेशद्वार (Main Gate) राति १०:३० बजे बन्द गरिने हुँदा समयमै आवतजावत मिलाउनुहोला।",
+    "कुनै मर्मत सम्भार वा समस्या परेमा पोर्टल मार्फत तुरुन्तै अनुरोध दर्ता गर्नुहोस्।"
+  ]
 }

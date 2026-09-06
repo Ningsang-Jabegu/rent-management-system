@@ -13,5 +13,23 @@
       ],
       "current": []
     }
+  },
+  "fanso": {
+    "electricityRatePerUnit": 12,
+    "updatedAt": "2026-09-04T12:27:25.648Z",
+    "MeterReading": {
+      "first": [
+        30,
+        16
+      ],
+      "previous": [
+        30,
+        16
+      ],
+      "current": [
+        45,
+        32
+      ]
+    }
   }
 }
