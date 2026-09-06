@@ -32,8 +32,14 @@ const loginSource = [
 fs.writeFileSync('js/login.js', loginSource);
 console.log(`Generated js/login.js (${loginSource.length} bytes)`);
 
-// Build minified bundles with bun
-execSync('bun build --minify js/login.js --outfile js/login.min.js', { stdio: 'inherit' });
-execSync('bun build --minify js/index.js --outfile js/index.min.js', { stdio: 'inherit' });
+// Build minified bundles with esbuild or bun
+try {
+  execSync('npx esbuild js/login.js --minify --outfile=js/login.min.js', { stdio: 'inherit' });
+  execSync('npx esbuild js/index.js --minify --outfile=js/index.min.js', { stdio: 'inherit' });
+} catch (e) {
+  execSync('bun build --minify js/login.js --outfile js/login.min.js', { stdio: 'inherit' });
+  execSync('bun build --minify js/index.js --outfile js/index.min.js', { stdio: 'inherit' });
+}
 
 console.log('Build completed successfully.');
+

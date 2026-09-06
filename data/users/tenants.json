@@ -11,11 +11,11 @@
     "floorRent": 20000,
     "status": "सक्रिय",
     "role": "rentee",
-    "updatedAt": "2026-09-04T22:04:45.867Z",
+    "updatedAt": "2026-09-06T14:33:32.859Z",
     "fullName": "Fanso Seling",
     "phone": "९८५१०१२३४५",
-    "usesSharedWifi": true,
-    "wifiDeviceCount": 5,
+    "usesSharedWifi": false,
+    "wifiDeviceCount": 0,
     "tokenVersion": 2
   },
   {

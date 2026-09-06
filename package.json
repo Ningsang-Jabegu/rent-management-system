@@ -12,5 +12,8 @@
     "axios": "^1.18.1",
     "bcryptjs": "^2.4.3",
     "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

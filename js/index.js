@@ -1,12 +1,23 @@
 // js/index.js
 // Jabegu Niwas Rent Management Portal - Full-Stack Frontend Engine
 
+const isLocalStatic = typeof window !== 'undefined' && window.location && (
+  window.location.origin.startsWith('file') ||
+  window.location.port === '5500' ||
+  window.location.port === '5501' ||
+  window.location.port === '5173' ||
+  window.location.port === '8080' ||
+  window.location.port === '8000'
+);
+
 const API_BASE_URL = (typeof window !== 'undefined' && window.location && window.location.origin && !window.location.origin.startsWith('file'))
-  ? window.location.origin
+  ? (isLocalStatic ? 'https://api.ningsangjabegu.com.np' : window.location.origin)
   : 'https://api.ningsangjabegu.com.np';
+
 const API_BASE = (typeof window !== 'undefined' && window.location && window.location.origin && !window.location.origin.startsWith('file'))
-  ? `${window.location.origin}/api/jabegu-rent-portal`
+  ? (isLocalStatic ? 'https://api.ningsangjabegu.com.np/api/jabegu-rent-portal' : `${window.location.origin}/api/jabegu-rent-portal`)
   : 'https://api.ningsangjabegu.com.np/api/jabegu-rent-portal';
+
 
 // ==========================================
 // ०. इन-मेमोरी अथेन्टिकेसन भण्डारण (In-Memory Auth Storage)

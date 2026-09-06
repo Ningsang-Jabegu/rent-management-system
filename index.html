@@ -15,7 +15,6 @@
       content="जबेगु निवास घरभाडा तथा विजुली महसुल व्यवस्थापन पोर्टल (Jabegu Niwas Rent and Electricity Billing Management Portal)."
     />
     <meta property="og:type" content="website" />
-    <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" href="./img/logo.webp" type="image/webp" />
     <link rel="alternate icon" href="./img/logo.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -177,7 +176,7 @@
                 <span>—</span><span class="diamond">❖</span><span>—</span>
               </div>
               <p class="portal-description">
-                जबेगु निवासमा यहाँ लाई हार्दिक स्वागत छ।<br />
+                जबेगु निवासमा यहाँ लाई हार्दिक स्वागत छ。<br />
                 <span class="desc-english"
                   >You are most welcome to Jabegu Niwas.</span
                 >
@@ -238,6 +237,7 @@
                     id="account_input"
                     placeholder="प्रयोगकर्ता नाम (Username)"
                     aria-label="Username"
+                    autocomplete="username"
                     required
                   />
                 </div>
@@ -263,6 +263,7 @@
                     id="account_password"
                     placeholder="पासवर्ड (Password)"
                     aria-label="Password"
+                    autocomplete="current-password"
                     required
                   />
                 </div>
@@ -280,17 +281,12 @@
               <span class="btn-text">लगइन गर्नुहोस्</span>
               <span class="btn-arrow" aria-hidden="true">→</span>
             </button>
-
-            <!-- <div class="login-footer-note">
-              पारिवारिक सदस्यहरू स्वतः जडान हुनेछन्<br />
-              <span>Family members connect automatically</span>
-            </div> -->
           </form>
         </div>
       </div>
     </div>
 
-    <!-- Disabled Tenant Block Modal (Issue 10) -->
+    <!-- Disabled Tenant Block Modal -->
     <div id="disabled_account_modal" class="modal-overlay hide" style="position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 99999;">
       <div style="background: #151f2e; border: 1px solid #ef4444; border-radius: 16px; max-width: 440px; width: 90%; padding: 26px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.6);">
         <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; color: #ef4444; font-size: 26px;">
