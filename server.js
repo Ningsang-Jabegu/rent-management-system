@@ -80,7 +80,7 @@ app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 app.use((req, res, next) => {
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.ningsangjabegu.com.np; frame-ancestors 'self' https://*.run.app https://*.google.com https://*.aistudio.google.com; object-src 'none'; base-uri 'self';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.ningsangjabegu.com.np https://unpkg.com https://cdn.jsdelivr.net; frame-ancestors 'self' https://*.run.app https://*.google.com https://*.aistudio.google.com; object-src 'none'; base-uri 'self';"
   );
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
@@ -91,7 +91,13 @@ app.use((req, res, next) => {
   next();
 });
 
-// Explicit plain-text routes for robots.txt and llms.txt (SEO & Lighthouse)
+// Explicit routes for sitemap.xml, robots.txt and llms.txt (SEO & Lighthouse)
+app.get('/sitemap.xml', (req, res) => {
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.sendFile(path.join(__dirname, 'sitemap.xml'));
+});
+
 app.get('/robots.txt', (req, res) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -1322,13 +1328,16 @@ app.use('/api/jabegu-rent-portal', async (req, res) => {
   const targetUrl = `${REMOTE_API_BASE}${req.url}`;
 
   try {
+    const authHeader = req.headers['authorization'] || req.headers['Authorization'] || (req.query && req.query.token ? `Bearer ${req.query.token}` : '');
+
     const config = {
       method: req.method,
       url: targetUrl,
       params: req.query,
       headers: {
         'Content-Type': req.headers['content-type'] || 'application/json',
-        'Accept': req.headers['accept'] || 'application/json, image/*, */*'
+        'Accept': req.headers['accept'] || 'application/json, image/*, */*',
+        ...(authHeader ? { 'Authorization': authHeader } : {})
       },
       validateStatus: () => true
     };
@@ -1342,12 +1351,6 @@ app.use('/api/jabegu-rent-portal', async (req, res) => {
     }
 
     const remoteRes = await axios(config);
-
-    // If remote gateway returns 401 on an unhandled fallback but client sent Authorization,
-    // do not forward 401 so we avoid wiping the active client session unexpectedly
-    if (remoteRes.status === 401 && (req.headers['authorization'] || req.headers['Authorization'])) {
-      return res.status(404).json({ error: 'Endpoint not recognized on remote gateway', success: false });
-    }
 
     if (remoteRes.headers['content-type']) {
       res.setHeader('Content-Type', remoteRes.headers['content-type']);

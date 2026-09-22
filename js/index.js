@@ -485,18 +485,38 @@ const ApiService = {
 
   // C. Create Tenant
   createTenant: async function (tenantData) {
-    return apiFetch('/admin/create-tenant', {
-      method: 'POST',
-      body: JSON.stringify(tenantData)
-    });
+    try {
+      return await apiFetch('/admin/create-tenant', {
+        method: 'POST',
+        body: JSON.stringify(tenantData)
+      });
+    } catch (err) {
+      if (err && err.status === 404) {
+        return await apiFetch('/admin/register-tenant', {
+          method: 'POST',
+          body: JSON.stringify(tenantData)
+        });
+      }
+      throw err;
+    }
   },
 
   // C.1. Edit / Update Tenant Details
   editTenant: async function (tenantData) {
-    return apiFetch('/admin/edit-tenant', {
-      method: 'POST',
-      body: JSON.stringify(tenantData)
-    });
+    try {
+      return await apiFetch('/admin/edit-tenant', {
+        method: 'POST',
+        body: JSON.stringify(tenantData)
+      });
+    } catch (err) {
+      if (err && err.status === 404) {
+        return await apiFetch('/admin/update-tenant', {
+          method: 'POST',
+          body: JSON.stringify(tenantData)
+        });
+      }
+      throw err;
+    }
   },
 
   // C.2. Fetch Specific Tenant Profile
@@ -506,7 +526,10 @@ const ApiService = {
     // Rentee can only request their own profile; owner can specify username
     const target = (authRole === 'owner' && username) ? username : authUser;
     if (!target) return null;
-    const data = await apiFetch(`/rentee/profile/${encodeURIComponent(target)}`).catch(() => null);
+    let data = await apiFetch(`/rentee/profile/${encodeURIComponent(target)}`).catch(() => null);
+    if (!data && authRole === 'owner') {
+      data = await apiFetch(`/admin/tenant/${encodeURIComponent(target)}`).catch(() => null);
+    }
     if (!data) return null;
     return data.tenant || data;
   },
@@ -635,17 +658,36 @@ const ApiService = {
   },
 
   postNotice: async function (noticeData) {
-    return apiFetch('/admin/post-notice', {
-      method: 'POST',
-      body: JSON.stringify(noticeData)
-    });
+    try {
+      return await apiFetch('/admin/post-notice', {
+        method: 'POST',
+        body: JSON.stringify(noticeData)
+      });
+    } catch (err) {
+      if (err && err.status === 404) {
+        return await apiFetch('/admin/notices', {
+          method: 'POST',
+          body: JSON.stringify(noticeData)
+        });
+      }
+      throw err;
+    }
   },
 
   deleteNotice: async function (noticeId) {
-    return apiFetch('/admin/delete-notice', {
-      method: 'POST',
-      body: JSON.stringify({ noticeId })
-    });
+    try {
+      return await apiFetch('/admin/delete-notice', {
+        method: 'POST',
+        body: JSON.stringify({ noticeId })
+      });
+    } catch (err) {
+      if (err && err.status === 404) {
+        return await apiFetch(`/admin/notice/${encodeURIComponent(noticeId)}`, {
+          method: 'DELETE'
+        });
+      }
+      throw err;
+    }
   },
 
   // L. Maintenance System (Admin & Rentee)
@@ -755,7 +797,27 @@ const ApiService = {
       return proof;
     }
     const cleanName = proof.replace(/^data\/uploads\/payments\//, '').replace(/^.*\//, '');
-    return `${API_BASE}/rentee/payment-proof/${cleanName}`;
+    const token = AuthMemory.getToken();
+    const tokenParam = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${API_BASE}/rentee/payment-proof/${cleanName}${tokenParam}`;
+  },
+
+  loadProofImageBlob: async function (proof) {
+    if (!proof) return './img/logo.png';
+    if (proof.startsWith('data:')) return proof;
+    const cleanName = proof.replace(/^data\/uploads\/payments\//, '').replace(/^.*\//, '');
+    const token = AuthMemory.getToken();
+    try {
+      const url = `${API_BASE}/rentee/payment-proof/${cleanName}`;
+      const res = await fetch(url, {
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        return URL.createObjectURL(blob);
+      }
+    } catch (_) {}
+    return this.getProofImageUrl(proof);
   }
 };
 
@@ -2373,6 +2435,15 @@ const PortalDashboard = {
     const imageUrl = ApiService.getProofImageUrl(bill.proofImage);
     $('#inspect_proof_image').attr('src', imageUrl);
 
+    // Asynchronously load via authenticated fetch blob if external image needs Authorization header
+    if (bill.proofImage && !bill.proofImage.startsWith('data:')) {
+      ApiService.loadProofImageBlob(bill.proofImage).then(blobUrl => {
+        if (blobUrl) {
+          $('#inspect_proof_image').attr('src', blobUrl);
+        }
+      }).catch(() => {});
+    }
+
     // Role-based button visibility (Issue 5 & Issue 7: Show only 'Approved' if already verified)
     const session = (typeof SessionManager !== 'undefined' && typeof SessionManager.getActiveSession === 'function')
       ? SessionManager.getActiveSession()
@@ -2690,6 +2761,14 @@ const PortalDashboard = {
     const u = String(username || '').trim().toLowerCase();
     let tenant = (this.currentTenants || []).find(t => String(t.username).trim().toLowerCase() === u);
 
+    // If not found in currentTenants, check local storage cache
+    if (!tenant) {
+      try {
+        const cached = JSON.parse(localStorage.getItem('jabegu_all_tenants') || '[]');
+        tenant = cached.find(t => String(t.username).trim().toLowerCase() === u);
+      } catch (_) {}
+    }
+
     // Fetch freshest profile from server
     try {
       const freshTenant = await ApiService.getTenantProfile(u);
@@ -2822,12 +2901,17 @@ const PortalDashboard = {
     const payload = {
       username,
       fullName,
+      full_name: fullName,
       phone,
       floor: selectedFloors,
-      floorRent,
-      usesSharedWifi,
-      wifiDeviceCount,
-      status,
+      floorRent: Number(floorRent) || 15000,
+      floor_rent: Number(floorRent) || 15000,
+      electricityRatePerUnit: 12,
+      ratePerUnit: 12,
+      usesSharedWifi: Boolean(usesSharedWifi),
+      wifiDeviceCount: Number(wifiDeviceCount) || 0,
+      wifi_device_count: Number(wifiDeviceCount) || 0,
+      status: status || 'सक्रिय',
       meters,
       meterReadings: meters,
       currentMeterReading: totalMeterReading,
